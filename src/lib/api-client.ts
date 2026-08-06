@@ -42,7 +42,6 @@ apiClient.interceptors.response.use(
         localStorage.removeItem('susrutha_token');
         localStorage.removeItem('susrutha_user');
         
-        // Prevent redirect loop if already on login page
         if (!window.location.pathname.startsWith('/login')) {
           window.location.href = '/login?reason=session_expired';
         }
@@ -51,3 +50,15 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+export function getImageDisplayUrl(url?: string | null): string {
+  if (!url || typeof url !== 'string' || url.trim() === '') return 'http://localhost:5000/uploads/slider_1.webp';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+  
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+  const hostBase = apiBase.replace(/\/api\/v1.*$/, '').replace(/\/+$/, '');
+  const cleanPath = url.startsWith('/') ? url : `/${url}`;
+  return `${hostBase}${cleanPath}`;
+}
+
+

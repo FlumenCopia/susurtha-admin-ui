@@ -542,10 +542,8 @@ export function MultiMediaInput({
 
         const rawUrl = res.data?.data?.url || res.data?.url || res.data?.data?.path;
         if (rawUrl) {
-          const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-          const hostBase = apiBase.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-          const finalUrl = rawUrl.startsWith('http') ? rawUrl : `${hostBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-          newUrls.push(finalUrl);
+          const relativeUrl = rawUrl.startsWith('http') ? new URL(rawUrl).pathname : rawUrl;
+          newUrls.push(relativeUrl);
         }
       }
       if (newUrls.length > 0) {
@@ -560,15 +558,11 @@ export function MultiMediaInput({
   };
 
   const toggleSelectMediaItem = (itemUrl: string) => {
-    const rawUrl = itemUrl;
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-    const hostBase = apiBase.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-    const finalUrl = rawUrl.startsWith('http') ? rawUrl : `${hostBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-
-    if (values.includes(finalUrl)) {
-      onChange(values.filter((u) => u !== finalUrl));
+    const relativeUrl = itemUrl.startsWith('http') ? new URL(itemUrl).pathname : itemUrl;
+    if (values.includes(relativeUrl)) {
+      onChange(values.filter((u) => u !== relativeUrl));
     } else {
-      onChange([...values, finalUrl]);
+      onChange([...values, relativeUrl]);
     }
   };
 
@@ -687,10 +681,11 @@ export function MultiMediaInput({
                   {filteredMedia.map((item) => {
                     const id = item._id || item.id || item.filename;
                     const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-                    const hostBase = apiBase.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
-                    const rawUrl = item.url;
+                    const hostBase = apiBase.replace(/\/api\/v1.*$/, '').replace(/\/+$/, '');
+                    const rawUrl = item.url || '';
+                    const relativeUrl = rawUrl.startsWith('http') ? new URL(rawUrl).pathname : rawUrl;
                     const finalUrl = rawUrl.startsWith('http') ? rawUrl : `${hostBase}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
-                    const isSelected = values.includes(finalUrl);
+                    const isSelected = values.includes(relativeUrl) || values.includes(finalUrl);
 
                     return (
                       <div

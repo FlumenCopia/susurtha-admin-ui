@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { MediaInput } from '@/components/MediaInput';
 import { Building, Plus, Phone, Mail, MapPin, BedDouble, Clock, CheckCircle2, Edit, X, Loader2, Trash2 } from 'lucide-react';
 
@@ -248,7 +248,7 @@ export default function BranchesPage() {
             <div key={branch._id || branch.id} className="rounded-lg border border-border bg-card overflow-hidden shadow-sm flex flex-col justify-between">
               {branch.coverImage && (
                 <div className="h-40 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <img src={branch.coverImage} alt={branch.name} className="h-full w-full object-cover" />
+                  <img src={getImageDisplayUrl(branch.coverImage)} alt={branch.name} className="h-full w-full object-cover" />
                 </div>
               )}
               <div className="p-6 space-y-4 flex-1">
