@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput } from '@/components/MediaInput';
 import { Stethoscope, Plus, Search, Grid, List, Edit, Loader2, Download, X, Trash2, Star, ShieldCheck } from 'lucide-react';
@@ -37,6 +37,7 @@ interface DoctorItem {
   isFeatured?: boolean;
   sortOrder?: number;
   photo?: string;
+  photoUrl?: string;
   status: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
   bio?: string;
 }
@@ -391,10 +392,10 @@ export default function DoctorsPage() {
                   <tr key={doc.id || doc._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center space-x-3">
-                        {doc.photo ? (
-                          <img src={doc.photo} alt={doc.name} className="h-10 w-10 rounded-full object-cover border border-slate-200" />
+                        {doc.photo || doc.photoUrl ? (
+                          <img src={getImageDisplayUrl(doc.photo || doc.photoUrl)} alt={doc.name} className="h-10 w-10 rounded-full object-cover border border-slate-200 shrink-0" />
                         ) : (
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 shrink-0">
                             <Stethoscope className="h-5 w-5 text-susrutha-brand" />
                           </div>
                         )}
@@ -494,8 +495,8 @@ export default function DoctorsPage() {
             {filteredDoctors.map((doc) => (
               <div key={doc.id || doc._id} className="rounded-lg border border-border bg-card p-5 shadow-sm space-y-3">
                 <div className="flex items-start space-x-3">
-                  {doc.photo ? (
-                    <img src={doc.photo} alt={doc.name} className="h-12 w-12 rounded-full object-cover border border-slate-200" />
+                  {doc.photo || doc.photoUrl ? (
+                    <img src={getImageDisplayUrl(doc.photo || doc.photoUrl)} alt={doc.name} className="h-12 w-12 rounded-full object-cover border border-slate-200" />
                   ) : (
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
                       <Stethoscope className="h-6 w-6 text-susrutha-brand" />

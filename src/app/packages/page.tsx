@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput, MultiMediaInput } from '@/components/MediaInput';
 import { ShieldAlert, Plus, Edit, Check, Clock, IndianRupee, Building2, X, Loader2, Download, Trash2 } from 'lucide-react';
@@ -249,7 +249,7 @@ export default function PackagesPage() {
             <div key={pkg._id || pkg.id} className="rounded-lg border border-border bg-card overflow-hidden shadow-sm flex flex-col justify-between">
               {pkg.coverImage && (
                 <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <img src={pkg.coverImage} alt={pkg.title} className="h-full w-full object-cover" />
+                  <img src={getImageDisplayUrl(pkg.coverImage)} alt={pkg.title} className="h-full w-full object-cover" />
                 </div>
               )}
               <div className="p-6 space-y-4 flex-1">

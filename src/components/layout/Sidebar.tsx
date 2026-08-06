@@ -45,43 +45,32 @@ interface MenuSection {
 
 const menuSections: MenuSection[] = [
   {
-    sectionTitle: 'CORE SETUP (CREATE FIRST)',
+    sectionTitle: 'CLINICAL OPERATIONS',
     items: [
       { name: 'Dashboard', href: '/', icon: LayoutDashboard },
       { name: 'Branches', href: '/branches', icon: Building2 },
       { name: 'Departments', href: '/departments', icon: Stethoscope },
       { name: 'Doctors', href: '/doctors', icon: UserCheck },
-    ],
-  },
-  {
-    sectionTitle: 'CLINICAL CONTENT',
-    items: [
       { name: 'Conditions', href: '/conditions', icon: HeartPulse },
       { name: 'Treatments', href: '/treatments', icon: Syringe },
       { name: 'Packages', href: '/packages', icon: PackageCheck },
-      { name: 'Infrastructure', href: '/infrastructure', icon: BedDouble },
-    ],
-  },
-  {
-    sectionTitle: 'PATIENT OPERATIONS',
-    items: [
       { name: 'Appointments', href: '/appointments', icon: CalendarCheck },
       { name: 'Leads', href: '/leads', icon: MessageSquare },
     ],
   },
   {
-    sectionTitle: 'MEDIA & CONTENT',
+    sectionTitle: 'CONTENT & CAMPUS',
     items: [
+      { name: 'Infrastructure', href: '/infrastructure', icon: BedDouble },
       { name: 'Patient Reviews', href: '/testimonials', icon: Quote },
       { name: 'Blogs & Articles', href: '/blogs', icon: FileText },
       { name: 'FAQs & Help', href: '/faqs', icon: HelpCircle },
-      { name: 'Campus Ecosystem', href: '/ecosystem', icon: Globe },
       { name: 'Media Gallery', href: '/gallery', icon: Image },
-      { name: 'Press & Accreditations', href: '/media-coverage', icon: Newspaper },
+      { name: 'Press & Media', href: '/media-coverage', icon: Newspaper },
     ],
   },
   {
-    sectionTitle: 'SYSTEM & SECURITY',
+    sectionTitle: 'SYSTEM SETTINGS',
     items: [
       { name: 'Users', href: '/users', icon: Users },
       { name: 'Roles', href: '/roles', icon: ShieldCheck },

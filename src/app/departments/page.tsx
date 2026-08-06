@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { MediaInput } from '@/components/MediaInput';
 import { Building2, Plus, Edit, Trash2, Activity, X, Loader2 } from 'lucide-react';
 
@@ -202,7 +202,7 @@ export default function DepartmentsPage() {
               <div key={dept._id || dept.id} className="rounded-lg border border-border bg-card overflow-hidden shadow-sm flex flex-col justify-between">
                 {deptImg ? (
                   <div className="h-44 w-full overflow-hidden bg-slate-100 dark:bg-slate-800 border-b border-border">
-                    <img src={deptImg} alt={dept.title || dept.name} className="h-full w-full object-cover" />
+                    <img src={getImageDisplayUrl(deptImg)} alt={dept.title || dept.name} className="h-full w-full object-cover" />
                   </div>
                 ) : (
                   <div className="h-28 w-full bg-slate-100 dark:bg-slate-800/40 flex items-center justify-center border-b border-border">
