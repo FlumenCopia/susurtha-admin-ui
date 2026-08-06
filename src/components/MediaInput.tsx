@@ -24,6 +24,15 @@ interface MediaInputProps {
   placeholder?: string;
 }
 
+function getMediaDisplayUrl(urlStr?: string | null): string {
+  if (!urlStr || typeof urlStr !== 'string' || urlStr.trim() === '') return '';
+  if (urlStr.startsWith('http://') || urlStr.startsWith('https://') || urlStr.startsWith('data:')) return urlStr;
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1/admin';
+  const hostBase = apiBase.replace(/\/api\/v1.*$/, '').replace(/\/+$/, '');
+  const cleanPath = urlStr.startsWith('/') ? urlStr : `/${urlStr}`;
+  return `${hostBase}${cleanPath}`;
+}
+
 export function MediaInput({
   label,
   value,
@@ -171,7 +180,7 @@ export function MediaInput({
       {mode === 'url' ? (
         <div className="flex gap-2">
           <input
-            type="url"
+            type="text"
             value={value || ''}
             onChange={(e) => onChange(e.target.value)}
             placeholder={placeholder}
@@ -241,7 +250,7 @@ export function MediaInput({
           <div className="flex items-center gap-3 overflow-hidden">
             {!isVideo ? (
               <img
-                src={value}
+                src={getMediaDisplayUrl(value)}
                 alt="Preview"
                 className="h-10 w-10 object-cover rounded border border-slate-200 shrink-0 bg-white"
                 onError={(e) => {
@@ -261,7 +270,7 @@ export function MediaInput({
                   />
                 ) : (
                   <video
-                    src={value}
+                    src={getMediaDisplayUrl(value)}
                     className="w-full h-full object-cover"
                     muted
                     playsInline
@@ -405,7 +414,7 @@ export function MediaInput({
                         <div className="aspect-square w-full relative bg-slate-900/5 dark:bg-slate-900 flex items-center justify-center overflow-hidden">
                           {!itemIsVideo ? (
                             <img
-                              src={item.url}
+                              src={getMediaDisplayUrl(item.url)}
                               alt={item.filename || 'Media Asset'}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 bg-white"
                               onError={(e) => {
@@ -425,7 +434,7 @@ export function MediaInput({
                                 />
                               ) : (
                                 <video
-                                  src={item.url}
+                                  src={getMediaDisplayUrl(item.url)}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-90 group-hover:opacity-100"
                                   muted
                                   playsInline
