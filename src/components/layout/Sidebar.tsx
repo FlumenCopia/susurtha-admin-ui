@@ -55,18 +55,18 @@ const menuSections: MenuSection[] = [
       { name: 'Treatments', href: '/treatments', icon: Syringe },
       { name: 'Packages', href: '/packages', icon: PackageCheck },
       { name: 'Appointments', href: '/appointments', icon: CalendarCheck },
-      { name: 'Leads', href: '/leads', icon: MessageSquare },
+      { name: 'Leads & Enquiries', href: '/leads', icon: MessageSquare },
     ],
   },
   {
-    sectionTitle: 'CONTENT & CAMPUS',
+    sectionTitle: 'CONTENT & MEDIA',
     items: [
-      { name: 'Infrastructure', href: '/infrastructure', icon: BedDouble },
+      { name: 'Infrastructure & Facilities', href: '/infrastructure', icon: BedDouble },
       { name: 'Patient Reviews', href: '/testimonials', icon: Quote },
       { name: 'Blogs & Articles', href: '/blogs', icon: FileText },
+      { name: 'Video Masterclasses', href: '/videos', icon: Video },
       { name: 'FAQs & Help', href: '/faqs', icon: HelpCircle },
       { name: 'Media Gallery', href: '/gallery', icon: Image },
-      { name: 'Press & Media', href: '/media-coverage', icon: Newspaper },
     ],
   },
   {
