@@ -16,6 +16,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <title>Susrutha Hospital Admin CMS</title>
+        <link rel="icon" type="image/webp" href="/images/favicon.webp" />
+        <link rel="shortcut icon" href="/images/favicon.webp" />
+        <link rel="apple-touch-icon" href="/images/favicon.webp" />
+      </head>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <BranchProvider>
