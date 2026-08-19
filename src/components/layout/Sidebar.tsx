@@ -118,18 +118,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       >
         {/* Brand Header */}
         <div className="flex h-16 items-center border-b border-border px-4 justify-between shrink-0">
-          <Link href="/" className="flex items-center space-x-3 group">
-            <div className="flex h-10 items-center justify-center rounded-lg bg-emerald-900/10 dark:bg-emerald-950/40 p-1 shadow-sm shrink-0">
-              <img src="/images/logo.webp" alt="Susrutha Hospital Logo" className="h-8 w-auto object-contain" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-bold tracking-tight text-foreground font-serif-heading">
-                SUSRUTHA
-              </span>
-              <span className="text-[10px] font-semibold tracking-wider uppercase text-muted-foreground">
-                Hospital Admin CMS
-              </span>
-            </div>
+          <Link href="/" className="flex items-center group py-1">
+            <img src="/images/logo.webp" alt="Susrutha Hospital Logo" className="h-11 w-auto max-w-[190px] object-contain" />
           </Link>
           {/* Close button — mobile only */}
           <button

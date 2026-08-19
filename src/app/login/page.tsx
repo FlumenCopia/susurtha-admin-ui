@@ -38,15 +38,10 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-100 dark:bg-slate-950 p-4">
       <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-xl">
         {/* Brand Logo Header */}
-        <div className="flex flex-col items-center space-y-2 text-center">
-          <div className="flex h-16 w-auto items-center justify-center rounded-xl bg-white/80 dark:bg-slate-900/80 p-2 shadow-md border border-slate-200 dark:border-slate-800">
-            <img src="/images/logo.webp" alt="Susrutha Hospital Logo" className="h-12 w-auto object-contain" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground font-serif-heading">
-            SUSRUTHA CMS
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Enterprise Hospital Administration & Management Panel
+        <div className="flex flex-col items-center space-y-3 text-center">
+          <img src="/images/logo.webp" alt="Susrutha Hospital Logo" className="h-14 w-auto object-contain" />
+          <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            Hospital CMS Admin Panel
           </p>
         </div>
 
