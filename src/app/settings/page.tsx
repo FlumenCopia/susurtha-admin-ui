@@ -6,7 +6,6 @@ import {
   Settings,
   Save,
   Globe,
-  Megaphone,
   Share2,
   Search,
   CheckCircle2,
@@ -14,51 +13,34 @@ import {
   Image as ImageIcon,
   Sparkles,
   Eye,
-  Phone,
-  Mail,
-  ExternalLink,
 } from 'lucide-react';
 import { MediaInput } from '@/components/MediaInput';
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<'hero' | 'general' | 'announcement' | 'social' | 'seo'>('hero');
+  const [activeTab, setActiveTab] = useState<'hero' | 'general' | 'social' | 'seo'>('hero');
 
-  // Hero CMS Settings State
-  const [heroBadgeText, setHeroBadgeText] = useState('AUTHENTIC KERALA AYURVEDA HOSPITAL & SANCTUARY');
-  const [heroHeadline, setHeroHeadline] = useState('Centuries of Classical Healing, Mastered for Modern Wellness');
-  const [heroHighlightTitle, setHeroHighlightTitle] = useState('Susrutha Ayurvedhik');
-  const [heroSubtitle, setHeroSubtitle] = useState('Experience research-backed 40-bed inpatient Panchakarma retreats and specialized clinical care at our serene hospital campus in Kattakada.');
-  const [heroBgImageUrl, setHeroBgImageUrl] = useState('https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?auto=format&fit=crop&q=80');
-  const [heroCtaText, setHeroCtaText] = useState('BOOK CONSULTATION');
-  const [heroCtaLink, setHeroCtaLink] = useState('/booking');
-  const [heroSecondaryCtaText, setHeroSecondaryCtaText] = useState('EXPLORE SANCTUARY');
-  const [heroSecondaryCtaLink, setHeroSecondaryCtaLink] = useState('/locations');
+  // Hero CMS Settings State (matches frontend HeroBanner)
+  const [heroHeadline, setHeroHeadline] = useState('Susrutha Ayurveda');
+  const [heroSubtitle, setHeroSubtitle] = useState(
+    'Step into your personal sanctuary—where expert care meets serene ambience, guiding you toward both inner calm and outer radiance.'
+  );
+  const [heroBgImageUrl, setHeroBgImageUrl] = useState('/images/hero-courtyard-ayurveda-v2.webp');
 
-  // General Hospital Info Settings
-  const [brandTitle, setBrandTitle] = useState('SUSRUTHA Ayurvedhik Hospital');
-  const [tagline, setTagline] = useState('Research-backed 40-bed authentic Kerala Ayurveda hospital campus');
+  // General Hospital Info Settings (matches frontend Navbar & Footer)
+  const [brandTitle, setBrandTitle] = useState('Susrutha Ayurveda');
   const [phone, setPhone] = useState('+91 96566 56736');
   const [email, setEmail] = useState('info@susruthaayurveda.com');
-  const [whatsappNumber, setWhatsappNumber] = useState('+91 96566 56736');
-  const [foundedYear, setFoundedYear] = useState('1986');
-  const [lineageYear, setLineageYear] = useState('1970');
 
-  // Announcement Bar Settings
-  const [announcementText, setAnnouncementText] = useState('Authentic Kerala Panchakarma Admissions Open — 40-Bed Campus at Kattakada');
-  const [announcementLink, setAnnouncementLink] = useState('/packages');
-  const [announcementIsEnabled, setAnnouncementIsEnabled] = useState(true);
+  // Social Media Links (matches frontend Footer active social channels)
+  const [facebook, setFacebook] = useState('https://www.facebook.com/susruthaayurvedatvm');
+  const [instagram, setInstagram] = useState('https://www.instagram.com/susruthaayurvedatvm/');
+  const [youtube, setYoutube] = useState('https://youtube.com');
 
-  // Social Media Links
-  const [facebook, setFacebook] = useState('https://facebook.com/susruthaayurveda');
-  const [instagram, setInstagram] = useState('https://instagram.com/susruthaayurveda');
-  const [youtube, setYoutube] = useState('https://youtube.com/@susruthaayurveda');
-  const [twitter, setTwitter] = useState('https://twitter.com/susruthaayurveda');
-  const [linkedin, setLinkedin] = useState('https://linkedin.com/company/susruthaayurveda');
-
-  // Global SEO Settings
-  const [metaTitle, setMetaTitle] = useState('Susrutha Ayurveda — Authentic Kerala Ayurveda Hospital & Panchakarma Centre');
-  const [metaDescription, setMetaDescription] = useState('Research-backed 40-bed inpatient Ayurveda hospital at Kattakada with city OP at Kowdiar. Classical healing treatments & expert doctors.');
-  const [metaKeywords, setMetaKeywords] = useState('Ayurveda hospital, Panchakarma Kerala, Susrutha Ayurveda, Kerala wellness retreat, Ayurvedic clinical treatments');
+  // Global SEO Settings (matches RootLayout metadata)
+  const [metaTitle, setMetaTitle] = useState('Susrutha Ayurveda | Panchakarma Hospital in Thiruvananthapuram');
+  const [metaDescription, setMetaDescription] = useState(
+    'Premium Ayurveda hospital care, Panchakarma treatments, specialist doctors, and wellness services in Kattakada and Kowdiar.'
+  );
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -71,43 +53,24 @@ export default function SettingsPage() {
       if (response.data?.data) {
         const data = response.data.data;
         if (data.HERO) {
-          setHeroBadgeText(data.HERO.badgeText || heroBadgeText);
-          setHeroHeadline(data.HERO.headline || heroHeadline);
-          setHeroHighlightTitle(data.HERO.highlightTitle || heroHighlightTitle);
+          setHeroHeadline(data.HERO.headline || data.HERO.title || data.HERO.giantTitle || heroHeadline);
           setHeroSubtitle(data.HERO.subtitle || heroSubtitle);
           setHeroBgImageUrl(data.HERO.bgImageUrl || heroBgImageUrl);
-          setHeroCtaText(data.HERO.ctaText || heroCtaText);
-          setHeroCtaLink(data.HERO.ctaLink || heroCtaLink);
-          setHeroSecondaryCtaText(data.HERO.secondaryCtaText || heroSecondaryCtaText);
-          setHeroSecondaryCtaLink(data.HERO.secondaryCtaLink || heroSecondaryCtaLink);
         }
         if (data.GENERAL || data.GENERAL_SETTINGS) {
           const gen = data.GENERAL || data.GENERAL_SETTINGS;
           setBrandTitle(gen.brandTitle || gen.hospitalName || brandTitle);
-          setTagline(gen.tagline || tagline);
           setPhone(gen.phone || gen.emergencyHotline || phone);
           setEmail(gen.email || gen.mainEmail || email);
-          setWhatsappNumber(gen.whatsappNumber || whatsappNumber);
-          setFoundedYear(gen.foundedYear ? String(gen.foundedYear) : foundedYear);
-          setLineageYear(gen.lineageYear ? String(gen.lineageYear) : lineageYear);
-        }
-        if (data.ANNOUNCEMENT || data.ANNOUNCEMENT_BAR) {
-          const ann = data.ANNOUNCEMENT || data.ANNOUNCEMENT_BAR;
-          setAnnouncementText(ann.text || announcementText);
-          setAnnouncementLink(ann.link || announcementLink);
-          setAnnouncementIsEnabled(ann.isEnabled ?? true);
         }
         if (data.SOCIAL) {
           setFacebook(data.SOCIAL.facebook || facebook);
           setInstagram(data.SOCIAL.instagram || instagram);
           setYoutube(data.SOCIAL.youtube || youtube);
-          setTwitter(data.SOCIAL.twitter || twitter);
-          setLinkedin(data.SOCIAL.linkedin || linkedin);
         }
         if (data.SEO) {
           setMetaTitle(data.SEO.metaTitle || metaTitle);
           setMetaDescription(data.SEO.metaDescription || metaDescription);
-          setMetaKeywords(data.SEO.metaKeywords || metaKeywords);
         }
       }
     } catch (err) {
@@ -129,35 +92,22 @@ export default function SettingsPage() {
     try {
       await apiClient.post('/settings', {
         HERO: {
-          badgeText: heroBadgeText,
           headline: heroHeadline,
-          highlightTitle: heroHighlightTitle,
+          title: heroHeadline,
+          giantTitle: heroHeadline,
           subtitle: heroSubtitle,
           bgImageUrl: heroBgImageUrl,
-          ctaText: heroCtaText,
-          ctaLink: heroCtaLink,
-          secondaryCtaText: heroSecondaryCtaText,
-          secondaryCtaLink: heroSecondaryCtaLink,
         },
         GENERAL: {
           brandTitle,
           hospitalName: brandTitle,
-          tagline,
           phone,
           emergencyHotline: phone,
           email,
           mainEmail: email,
-          whatsappNumber,
-          foundedYear: parseInt(foundedYear) || 1986,
-          lineageYear: parseInt(lineageYear) || 1970,
         },
-        ANNOUNCEMENT: {
-          text: announcementText,
-          link: announcementLink,
-          isEnabled: announcementIsEnabled,
-        },
-        SOCIAL: { facebook, instagram, youtube, twitter, linkedin },
-        SEO: { metaTitle, metaDescription, metaKeywords },
+        SOCIAL: { facebook, instagram, youtube },
+        SEO: { metaTitle, metaDescription },
       });
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 4000);
@@ -175,10 +125,10 @@ export default function SettingsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
             <Settings className="h-6 w-6 text-susrutha-brand" />
-            Website CMS & Content Studio
+            Website CMS & Settings
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Manage Website Hero Banners, Hospital Brand Info, Announcement Header, Social Links, and Global SEO.
+            Manage Website Hero Banner, Hospital Contact Info, Active Social Channels, and Global SEO.
           </p>
         </div>
         <button
@@ -187,7 +137,7 @@ export default function SettingsPage() {
           className="flex items-center justify-center gap-2 rounded-lg bg-susrutha-brand px-5 py-2.5 text-sm font-semibold text-white hover:bg-susrutha-brand-dark transition-all shadow-md disabled:opacity-50"
         >
           {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          <span>{isSaving ? 'Saving Changes...' : 'Save All Settings'}</span>
+          <span>{isSaving ? 'Saving Changes...' : 'Save Settings'}</span>
         </button>
       </div>
 
@@ -208,7 +158,7 @@ export default function SettingsPage() {
           }`}
         >
           <Sparkles className="h-4 w-4" />
-          Hero Section & Banners
+          Hero Banner
         </button>
         <button
           type="button"
@@ -218,17 +168,7 @@ export default function SettingsPage() {
           }`}
         >
           <Globe className="h-4 w-4" />
-          Hospital Info
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('announcement')}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-all whitespace-nowrap ${
-            activeTab === 'announcement' ? 'border-susrutha-brand text-susrutha-brand font-bold' : 'border-transparent text-slate-500 hover:text-slate-900'
-          }`}
-        >
-          <Megaphone className="h-4 w-4" />
-          Announcement Bar
+          Hospital Info & Contact
         </button>
         <button
           type="button"
@@ -238,7 +178,7 @@ export default function SettingsPage() {
           }`}
         >
           <Share2 className="h-4 w-4" />
-          Social Media
+          Social Media Links
         </button>
         <button
           type="button"
@@ -267,54 +207,33 @@ export default function SettingsPage() {
                 <div className="border-b border-slate-200 dark:border-slate-700 pb-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <ImageIcon className="h-5 w-5 text-susrutha-brand" />
-                    Homepage Hero CMS Settings
+                    Homepage Hero Banner Settings
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Customize badge text, main headline, hero background image, and call-to-action links.</p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Top Badge Pill Text</label>
-                    <input
-                      type="text"
-                      value={heroBadgeText}
-                      onChange={(e) => setHeroBadgeText(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900 font-medium"
-                      placeholder="e.g. AUTHENTIC KERALA AYURVEDA HOSPITAL"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Brand Highlight Prefix</label>
-                    <input
-                      type="text"
-                      value={heroHighlightTitle}
-                      onChange={(e) => setHeroHighlightTitle(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900 font-medium"
-                      placeholder="e.g. Susrutha Ayurvedhik"
-                    />
-                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">Customize the main giant title, subtitle tagline, and background image used on the website homepage.</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Main Hero Headline Text</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Hero Giant Title</label>
                   <input
                     type="text"
                     value={heroHeadline}
                     onChange={(e) => setHeroHeadline(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900 font-semibold"
-                    placeholder="e.g. Centuries of Classical Healing, Mastered for Modern Wellness"
+                    placeholder="e.g. Susrutha Ayurveda"
                   />
+                  <p className="text-[11px] text-slate-400 mt-1">Displayed as the primary serif brand headline at the bottom of the hero banner.</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subtext / Paragraph Description</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Subtitle / Sanctuary Tagline</label>
                   <textarea
-                    rows={3}
+                    rows={4}
                     value={heroSubtitle}
                     onChange={(e) => setHeroSubtitle(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    placeholder="Describe hospital offerings..."
+                    placeholder="Describe sanctuary & hospital care..."
                   />
+                  <p className="text-[11px] text-slate-400 mt-1">Displayed in the subtitle text box in the hero section.</p>
                 </div>
 
                 {/* Background Image Upload & URL */}
@@ -324,111 +243,56 @@ export default function SettingsPage() {
                   onChange={(url) => setHeroBgImageUrl(url)}
                   acceptType="image"
                 />
-
-                {/* CTA Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-200 dark:border-slate-700 pt-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Primary CTA Button Text</label>
-                    <input
-                      type="text"
-                      value={heroCtaText}
-                      onChange={(e) => setHeroCtaText(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Primary CTA Target Link</label>
-                    <input
-                      type="text"
-                      value={heroCtaLink}
-                      onChange={(e) => setHeroCtaLink(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Secondary CTA Button Text</label>
-                    <input
-                      type="text"
-                      value={heroSecondaryCtaText}
-                      onChange={(e) => setHeroSecondaryCtaText(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Secondary CTA Target Link</label>
-                    <input
-                      type="text"
-                      value={heroSecondaryCtaLink}
-                      onChange={(e) => setHeroSecondaryCtaLink(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
-                </div>
               </div>
 
-              {/* Live Preview Column */}
+              {/* Live Preview Column (Ayora Hero Style) */}
               <div className="lg:col-span-5 space-y-4">
-                <div className="bg-slate-900 text-white rounded-xl p-6 shadow-lg border border-slate-800 relative overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div className="bg-[#0d120f] text-white rounded-xl p-6 shadow-xl border border-slate-800 relative overflow-hidden min-h-[360px] flex flex-col justify-between">
+                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-3 relative z-10">
                     <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                       <Eye className="h-4 w-4" /> Live Website Hero Preview
                     </span>
-                    <span className="text-[10px] bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded font-mono">Dynamic Preview</span>
+                    <span className="text-[10px] bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded font-mono">Real UI Layout</span>
                   </div>
 
                   {heroBgImageUrl && (
                     <div
-                      className="absolute inset-0 bg-cover bg-center opacity-25 z-0"
+                      className="absolute inset-0 bg-cover bg-center opacity-40 z-0"
                       style={{ backgroundImage: `url(${heroBgImageUrl})` }}
                     />
                   )}
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/40 to-black/85 z-[1]" />
 
-                  <div className="relative z-10 space-y-4 text-center py-6 px-2">
-                    {heroBadgeText && (
-                      <span className="inline-block bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest">
-                        {heroBadgeText}
-                      </span>
-                    )}
-
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-white leading-tight">
-                      <span className="text-amber-400">{heroHighlightTitle} </span>
-                      {heroHeadline}
-                    </h2>
-
-                    <p className="text-xs text-slate-300 line-clamp-3 max-w-md mx-auto leading-relaxed">
+                  {/* Top / Mid Subtitle */}
+                  <div className="relative z-10 pt-6 max-w-sm">
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-light drop-shadow-md">
                       {heroSubtitle}
                     </p>
+                  </div>
 
-                    <div className="flex items-center justify-center gap-3 pt-2">
-                      {heroCtaText && (
-                        <span className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-lg cursor-pointer">
-                          {heroCtaText}
-                        </span>
-                      )}
-                      {heroSecondaryCtaText && (
-                        <span className="bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer">
-                          {heroSecondaryCtaText}
-                        </span>
-                      )}
-                    </div>
+                  {/* Giant Serif Title at Bottom */}
+                  <div className="relative z-10 pt-8 pb-2">
+                    <h2 className="text-2xl sm:text-3xl font-serif tracking-wider uppercase text-white font-medium drop-shadow-lg">
+                      {heroHeadline}
+                    </h2>
                   </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 2: HOSPITAL INFO */}
+          {/* TAB 2: HOSPITAL INFO & CONTACT */}
           {activeTab === 'general' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5 max-w-3xl">
               <div className="border-b border-slate-200 dark:border-slate-700 pb-3">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Globe className="h-5 w-5 text-susrutha-brand" />
-                  Hospital Brand Identity & Contact Details
+                  Hospital Contact Details
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Manage official hospital brand title, tagline, hotline phone, email, and heritage stats.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Manage official hospital brand name, helpline phone, and email shown in the website header and footer.</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Official Brand Title</label>
                   <input
@@ -439,31 +303,14 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Hospital Tagline</label>
-                  <input
-                    type="text"
-                    value={tagline}
-                    onChange={(e) => setTagline(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Emergency Hotline Phone</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Helpline Phone Number</label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">WhatsApp Support Number</label>
-                  <input
-                    type="text"
-                    value={whatsappNumber}
-                    onChange={(e) => setWhatsappNumber(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                  />
+                  <p className="text-[11px] text-slate-400 mt-1">Displayed in website header hotline link and footer contact row.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Official Email Address</label>
@@ -473,120 +320,24 @@ export default function SettingsPage() {
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
                   />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Founded Year</label>
-                    <input
-                      type="number"
-                      value={foundedYear}
-                      onChange={(e) => setFoundedYear(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Ayurvedic Lineage Year</label>
-                    <input
-                      type="number"
-                      value={lineageYear}
-                      onChange={(e) => setLineageYear(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    />
-                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">Displayed in website header and footer mailto link.</p>
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 3: ANNOUNCEMENT BAR */}
-          {activeTab === 'announcement' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
-                <div className="border-b border-slate-200 dark:border-slate-700 pb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Megaphone className="h-5 w-5 text-susrutha-brand" />
-                      Top Announcement Bar CMS
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Configure top header notice banner displayed across all website pages.</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={announcementIsEnabled}
-                      onChange={(e) => setAnnouncementIsEnabled(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-susrutha-brand"></div>
-                    <span className="ml-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {announcementIsEnabled ? 'Enabled' : 'Disabled'}
-                    </span>
-                  </label>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Announcement Message Text</label>
-                  <input
-                    type="text"
-                    value={announcementText}
-                    onChange={(e) => setAnnouncementText(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    placeholder="e.g. Authentic Kerala Panchakarma Admissions Open"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Target Link URL</label>
-                  <input
-                    type="text"
-                    value={announcementLink}
-                    onChange={(e) => setAnnouncementLink(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                    placeholder="e.g. /packages or /booking"
-                  />
-                </div>
-              </div>
-
-              {/* Preview Box */}
-              <div className="lg:col-span-5 space-y-4">
-                <div className="bg-slate-900 text-white rounded-xl p-5 shadow-sm border border-slate-800">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
-                    <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                      <Eye className="h-4 w-4" /> Live Announcement Bar Preview
-                    </span>
-                  </div>
-
-                  {announcementIsEnabled ? (
-                    <div className="bg-gradient-to-r from-amber-900/60 via-amber-800/60 to-amber-900/60 border border-amber-600/30 rounded-lg p-3 text-center text-xs font-medium text-amber-200 flex items-center justify-center gap-2">
-                      <span>{announcementText || 'Announcement text preview'}</span>
-                      {announcementLink && (
-                        <span className="underline text-amber-400 font-bold flex items-center gap-0.5">
-                          Learn More <ExternalLink className="h-3 w-3" />
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="bg-slate-800 p-4 text-center text-xs text-slate-400 rounded-lg italic">
-                      Announcement bar is currently disabled and hidden from website visitors.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 4: SOCIAL MEDIA */}
+          {/* TAB 3: SOCIAL MEDIA LINKS */}
           {activeTab === 'social' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
+            <div className="bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5 max-w-3xl">
               <div className="border-b border-slate-200 dark:border-slate-700 pb-3">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Share2 className="h-5 w-5 text-susrutha-brand" />
-                  Social Media Handles & Links
+                  Social Media Links
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">Manage official social media URLs linked across website header & footer.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Manage official social channels linked in the website footer.</p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Facebook Page URL</label>
                   <input
@@ -594,6 +345,7 @@ export default function SettingsPage() {
                     value={facebook}
                     onChange={(e) => setFacebook(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
+                    placeholder="https://www.facebook.com/..."
                   />
                 </div>
                 <div>
@@ -603,6 +355,7 @@ export default function SettingsPage() {
                     value={instagram}
                     onChange={(e) => setInstagram(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
+                    placeholder="https://www.instagram.com/..."
                   />
                 </div>
                 <div>
@@ -612,31 +365,14 @@ export default function SettingsPage() {
                     value={youtube}
                     onChange={(e) => setYoutube(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Twitter / X Handle URL</label>
-                  <input
-                    type="text"
-                    value={twitter}
-                    onChange={(e) => setTwitter(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">LinkedIn Company Page URL</label>
-                  <input
-                    type="text"
-                    value={linkedin}
-                    onChange={(e) => setLinkedin(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
+                    placeholder="https://youtube.com/..."
                   />
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 5: GLOBAL SEO */}
+          {/* TAB 4: GLOBAL SEO */}
           {activeTab === 'seo' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-7 bg-white dark:bg-slate-800 rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-700 space-y-5">
@@ -645,7 +381,7 @@ export default function SettingsPage() {
                     <Search className="h-5 w-5 text-susrutha-brand" />
                     Global Search Engine Optimization (SEO)
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Manage default page meta title, meta description, and keywords indexed by search engines.</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Manage the default website meta title and description indexed by search engines.</p>
                 </div>
 
                 <div>
@@ -661,19 +397,9 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Default Meta Description</label>
                   <textarea
-                    rows={3}
+                    rows={4}
                     value={metaDescription}
                     onChange={(e) => setMetaDescription(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Meta Keywords (Comma separated)</label>
-                  <input
-                    type="text"
-                    value={metaKeywords}
-                    onChange={(e) => setMetaKeywords(e.target.value)}
                     className="w-full rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 text-sm bg-slate-50 dark:bg-slate-900"
                   />
                 </div>
@@ -697,11 +423,11 @@ export default function SettingsPage() {
                     </div>
 
                     <h4 className="text-base text-blue-800 dark:text-blue-400 hover:underline font-medium cursor-pointer leading-snug">
-                      {metaTitle || 'Susrutha Ayurveda — Authentic Kerala Ayurveda Hospital'}
+                      {metaTitle || 'Susrutha Ayurveda | Panchakarma Hospital in Thiruvananthapuram'}
                     </h4>
 
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-normal line-clamp-3">
-                      {metaDescription || 'Research-backed 40-bed inpatient Ayurveda hospital at Kattakada with city OP at Kowdiar.'}
+                      {metaDescription || 'Premium Ayurveda hospital care, Panchakarma treatments, specialist doctors, and wellness services in Kattakada and Kowdiar.'}
                     </p>
                   </div>
                 </div>
