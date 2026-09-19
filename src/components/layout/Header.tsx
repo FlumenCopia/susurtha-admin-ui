@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
-import { Building2, Sun, Moon, Bell, Menu } from 'lucide-react';
+import { Building2, Sun, Moon, Menu } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { apiClient } from '@/lib/api-client';
 
@@ -120,11 +120,6 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           title="Toggle Theme"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-500" /> : <Moon className="h-4 w-4 text-slate-600" />}
-        </button>
-
-        <button className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background text-foreground hover:bg-muted transition-colors">
-          <Bell className="h-4 w-4 text-slate-600 dark:text-slate-400" />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-susrutha-brand" />
         </button>
 
         {/* Dynamic User Info */}
