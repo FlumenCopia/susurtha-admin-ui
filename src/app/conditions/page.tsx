@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { HeartPulse, Plus, Trash2, Edit, Download, Search, Loader2, X, CheckCircle2 } from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput } from '@/components/MediaInput';
 
@@ -260,7 +260,7 @@ export default function ConditionsPage() {
                   <tr key={c._id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3 font-semibold text-foreground flex items-center gap-3">
                       {c.coverImage ? (
-                        <img src={c.coverImage} alt={c.title} className="h-9 w-9 rounded-lg object-cover border border-slate-200" />
+                        <img src={getImageDisplayUrl(c.coverImage)} alt={c.title} className="h-9 w-9 rounded-lg object-cover border border-slate-200" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
                       ) : null}
                       <span>{c.title}</span>
                     </td>

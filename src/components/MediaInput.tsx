@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Upload, Link as LinkIcon, Loader2, CheckCircle2, Image as ImageIcon, Video as VideoIcon, X, FolderOpen, Search, Filter, Check } from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl, isVideoFile } from '@/lib/api-client';
 
 interface MediaFileItem {
   _id?: string;
@@ -25,12 +25,7 @@ interface MediaInputProps {
 }
 
 function getMediaDisplayUrl(urlStr?: string | null): string {
-  if (!urlStr || typeof urlStr !== 'string' || urlStr.trim() === '') return '';
-  if (urlStr.startsWith('http://') || urlStr.startsWith('https://') || urlStr.startsWith('data:')) return urlStr;
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1/admin';
-  const hostBase = apiBase.replace(/\/api\/v1.*$/, '').replace(/\/+$/, '');
-  const cleanPath = urlStr.startsWith('/') ? urlStr : `/${urlStr}`;
-  return `${hostBase}${cleanPath}`;
+  return getImageDisplayUrl(urlStr);
 }
 
 export function MediaInput({

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { Globe, Plus, Trash2, Edit, ExternalLink, Download, Search, Loader2, X, Tag } from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput } from '@/components/MediaInput';
 
@@ -255,7 +255,7 @@ export default function EcosystemPage() {
             >
               <div className="relative aspect-video bg-slate-100 overflow-hidden">
                 {item.coverImage ? (
-                  <img src={item.coverImage} alt={item.title} className="w-full h-full object-cover" />
+                  <img src={getImageDisplayUrl(item.coverImage)} alt={item.title} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLElement).style.display = 'none'; }} />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xs uppercase">
                     No Cover Image

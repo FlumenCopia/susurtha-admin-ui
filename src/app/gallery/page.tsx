@@ -15,7 +15,7 @@ import {
   CheckCircle2,
   Copy,
 } from 'lucide-react';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, getImageDisplayUrl, isVideoFile } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput } from '@/components/MediaInput';
 
@@ -124,15 +124,24 @@ export default function UnifiedMediaGalleryPage() {
     if (!photoForm.title) return;
     setIsSubmitting(true);
     try {
+      const { _id, id, createdAt, updatedAt, __v, ...cleanedPayload } = photoForm as any;
       if (isEditing && photoForm._id) {
-        await apiClient.put(`/gallery/${photoForm._id}`, photoForm);
+        await apiClient.put(`/gallery/${photoForm._id}`, cleanedPayload);
       } else {
-        await apiClient.post('/gallery', photoForm);
+        await apiClient.post('/gallery', cleanedPayload);
       }
       setIsPhotoModalOpen(false);
+      setPhotoForm({
+        title: '',
+        category: 'infrastructure',
+        description: '',
+        coverImage: '',
+        status: 'published',
+      });
       loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving photo:', err);
+      alert(err.response?.data?.message || err.message || 'Error saving photo album');
     } finally {
       setIsSubmitting(false);
     }
@@ -151,8 +160,9 @@ export default function UnifiedMediaGalleryPage() {
     setIsSubmitting(true);
     try {
       const activeVideoUrl = videoForm.videoUrl || videoForm.youtubeUrl || (videoForm.thumbnailUrl && (videoForm.thumbnailUrl.includes('/uploads/') || /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(videoForm.thumbnailUrl)) ? videoForm.thumbnailUrl : '');
+      const { _id, id, createdAt, updatedAt, __v, ...cleanedPayload } = videoForm as any;
       const payload = {
-        ...videoForm,
+        ...cleanedPayload,
         videoUrl: activeVideoUrl,
         youtubeUrl: activeVideoUrl,
         youtubeId: videoForm.youtubeId || '',
@@ -164,9 +174,18 @@ export default function UnifiedMediaGalleryPage() {
         await apiClient.post('/videos', payload);
       }
       setIsVideoModalOpen(false);
+      setVideoForm({
+        title: '',
+        youtubeId: '',
+        videoUrl: '',
+        thumbnailUrl: '',
+        description: '',
+        status: 'ACTIVE',
+      });
       loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error saving video:', err);
+      alert(err.response?.data?.message || err.message || 'Error saving video');
     } finally {
       setIsSubmitting(false);
     }
@@ -216,9 +235,34 @@ export default function UnifiedMediaGalleryPage() {
         <button
           onClick={() => {
             setIsEditing(false);
-            if (activeTab === 'PHOTOS') setIsPhotoModalOpen(true);
-            else if (activeTab === 'VIDEOS') setIsVideoModalOpen(true);
-            else setIsFileModalOpen(true);
+            if (activeTab === 'PHOTOS') {
+              setPhotoForm({
+                title: '',
+                category: 'infrastructure',
+                description: '',
+                coverImage: '',
+                status: 'published',
+              });
+              setIsPhotoModalOpen(true);
+            } else if (activeTab === 'VIDEOS') {
+              setVideoForm({
+                title: '',
+                youtubeId: '',
+                videoUrl: '',
+                thumbnailUrl: '',
+                description: '',
+                status: 'ACTIVE',
+              });
+              setIsVideoModalOpen(true);
+            } else {
+              setFileForm({
+                filename: '',
+                url: '',
+                mimeType: 'image/jpeg',
+                fileSize: 102400,
+              });
+              setIsFileModalOpen(true);
+            }
           }}
           className="flex items-center gap-2 rounded-lg bg-susrutha-brand px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition-colors shadow-sm"
         >
@@ -275,9 +319,36 @@ export default function UnifiedMediaGalleryPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {albums.map((item) => (
             <div key={item._id} className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm flex flex-col justify-between">
-              <div className="aspect-video bg-slate-100 relative">
+              <div className="aspect-video bg-slate-900 relative overflow-hidden flex items-center justify-center">
                 {item.coverImage ? (
-                  <img src={item.coverImage} alt={item.title} className="w-full h-full object-cover" />
+                  isVideoFile(item.coverImage) ? (
+                    <div className="w-full h-full relative flex items-center justify-center">
+                      <video
+                        src={getImageDisplayUrl(item.coverImage)}
+                        className="w-full h-full object-cover opacity-90"
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                      <div className="absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none">
+                        <div className="w-9 h-9 rounded-full bg-susrutha-brand text-white flex items-center justify-center shadow-lg">
+                          <VideoIcon className="w-4 h-4 fill-white text-white ml-0.5" />
+                        </div>
+                      </div>
+                      <span className="absolute bottom-2 left-2 text-[9px] font-bold uppercase bg-black/75 text-white px-1.5 py-0.5 rounded backdrop-blur-xs">
+                        Video
+                      </span>
+                    </div>
+                  ) : (
+                    <img
+                      src={getImageDisplayUrl(item.coverImage)}
+                      alt={item.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  )
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-xs text-slate-400 font-bold uppercase">No Image</div>
                 )}
@@ -302,12 +373,25 @@ export default function UnifiedMediaGalleryPage() {
           {videos.map((vid) => (
             <div key={vid._id} className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm flex flex-col justify-between">
               <div className="aspect-video bg-slate-900 relative flex items-center justify-center overflow-hidden">
-                {vid.videoUrl && (vid.videoUrl.includes('.mp4') || vid.videoUrl.includes('.webm') || vid.videoUrl.includes('.mov')) ? (
-                  <video src={vid.videoUrl} className="w-full h-full object-cover" controls muted />
-                ) : vid.thumbnailUrl && (vid.thumbnailUrl.includes('.mp4') || vid.thumbnailUrl.includes('.webm') || vid.thumbnailUrl.includes('.mov')) ? (
-                  <video src={vid.thumbnailUrl} className="w-full h-full object-cover" controls muted />
+                {vid.videoUrl && isVideoFile(vid.videoUrl) ? (
+                  <video src={getImageDisplayUrl(vid.videoUrl)} className="w-full h-full object-cover" controls muted />
+                ) : vid.thumbnailUrl && isVideoFile(vid.thumbnailUrl) ? (
+                  <video src={getImageDisplayUrl(vid.thumbnailUrl)} className="w-full h-full object-cover" controls muted />
                 ) : vid.thumbnailUrl ? (
-                  <img src={vid.thumbnailUrl} alt={vid.title} className="w-full h-full object-cover" />
+                  <img
+                    src={getImageDisplayUrl(vid.thumbnailUrl)}
+                    alt={vid.title}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                ) : vid.youtubeId ? (
+                  <img
+                    src={`https://img.youtube.com/vi/${vid.youtubeId}/hqdefault.jpg`}
+                    alt={vid.title}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <VideoIcon className="w-10 h-10 text-white/50" />
                 )}
@@ -331,9 +415,23 @@ export default function UnifiedMediaGalleryPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {files.map((file) => (
             <div key={file._id} className="rounded-xl border border-border bg-card p-4 flex flex-col justify-between gap-3 shadow-xs">
-              <div className="aspect-square rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center">
-                {file.mimeType.startsWith('image/') ? (
-                  <img src={file.url} alt={file.filename} className="w-full h-full object-cover" />
+              <div className="aspect-square rounded-lg bg-slate-100 overflow-hidden flex items-center justify-center relative">
+                {isVideoFile(file.url) || file.mimeType?.startsWith('video/') ? (
+                  <div className="w-full h-full relative flex items-center justify-center bg-slate-950">
+                    <video src={getImageDisplayUrl(file.url)} className="w-full h-full object-cover" muted playsInline preload="metadata" />
+                    <div className="absolute inset-0 bg-black/20 flex items-center justify-center pointer-events-none">
+                      <VideoIcon className="w-6 h-6 text-white" />
+                    </div>
+                  </div>
+                ) : file.mimeType?.startsWith('image/') || (!file.mimeType?.startsWith('video/') && !isVideoFile(file.url)) ? (
+                  <img
+                    src={getImageDisplayUrl(file.url)}
+                    alt={file.filename}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
                 ) : (
                   <FolderOpen className="w-8 h-8 text-slate-400" />
                 )}
