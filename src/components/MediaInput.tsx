@@ -43,6 +43,8 @@ export function MediaInput({
   const [mode, setMode] = useState<'url' | 'file' | 'library'>('url');
   const [uploading, setUploading] = useState(false);
   const [selectedFileName, setSelectedFileName] = useState<string>('');
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [uploadStatusText, setUploadStatusText] = useState<string>('');
 
   // Media Library Picker Modal state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -85,12 +87,27 @@ export function MediaInput({
 
     setSelectedFileName(file.name);
     setUploading(true);
+    setUploadProgress(0);
+    setUploadStatusText(`Preparing ${file.name}...`);
 
     try {
       const formData = new FormData();
       formData.append('file', file);
 
-      const res = await apiClient.post('/upload', formData);
+      const res = await apiClient.post('/upload', formData, {
+        timeout: 300000,
+        onUploadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            setUploadProgress(percent);
+            if (percent < 100) {
+              setUploadStatusText(`Uploading ${file.name} (${percent}%)...`);
+            } else {
+              setUploadStatusText(`Processing & optimizing ${file.name} on server... please wait...`);
+            }
+          }
+        },
+      });
 
       const uploadedUrl = res.data?.url || res.data?.data?.url;
       if (uploadedUrl) {
@@ -104,6 +121,8 @@ export function MediaInput({
       alert(`Upload Error: ${msg}`);
     } finally {
       setUploading(false);
+      setUploadProgress(0);
+      setUploadStatusText('');
     }
   };
 
@@ -146,9 +165,8 @@ export function MediaInput({
           <button
             type="button"
             onClick={() => handleModeChange('url')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${
-              mode === 'url' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${mode === 'url' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
           >
             <LinkIcon className="h-3 w-3" />
             External URL
@@ -156,9 +174,8 @@ export function MediaInput({
           <button
             type="button"
             onClick={() => handleModeChange('file')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${
-              mode === 'file' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${mode === 'file' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
           >
             <Upload className="h-3 w-3" />
             Upload File
@@ -166,9 +183,8 @@ export function MediaInput({
           <button
             type="button"
             onClick={() => handleModeChange('library')}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${
-              mode === 'library' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+            className={`flex items-center gap-1 px-2.5 py-1 rounded-md transition-all ${mode === 'library' ? 'bg-white dark:bg-slate-900 text-susrutha-brand shadow-xs' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
           >
             <FolderOpen className="h-3 w-3" />
             Media Library
@@ -201,9 +217,20 @@ export function MediaInput({
           <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg cursor-pointer bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
             <div className="flex flex-col items-center justify-center pt-2 pb-3">
               {uploading ? (
-                <div className="flex items-center gap-2 text-susrutha-brand font-semibold text-xs">
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  <span>Uploading file to server...</span>
+                <div className="flex flex-col items-center gap-1.5 text-susrutha-brand font-semibold text-xs px-4 w-full max-w-xs">
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-susrutha-brand shrink-0" />
+                    <span className="truncate max-w-[200px]">{uploadStatusText || 'Uploading file to server...'}</span>
+                  </div>
+                  <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className="bg-susrutha-brand h-full rounded-full transition-all duration-200"
+                      style={{ width: `${Math.max(uploadProgress, 6)}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-normal">
+                    {uploadProgress < 100 ? `${uploadProgress}% complete` : 'Optimizing on server...'}
+                  </span>
                 </div>
               ) : value ? (
                 <div className="flex items-center gap-2 text-emerald-600 font-semibold text-xs">
@@ -338,36 +365,42 @@ export function MediaInput({
                   <button
                     type="button"
                     onClick={() => setTypeFilter('all')}
-                    className={`px-3 py-1 rounded-md transition-all ${
-                      typeFilter === 'all' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1 rounded-md transition-all ${typeFilter === 'all' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                      }`}
                   >
                     All Media
                   </button>
                   <button
                     type="button"
                     onClick={() => setTypeFilter('image')}
-                    className={`px-3 py-1 rounded-md transition-all ${
-                      typeFilter === 'image' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1 rounded-md transition-all ${typeFilter === 'image' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                      }`}
                   >
                     Images
                   </button>
                   <button
                     type="button"
                     onClick={() => setTypeFilter('video')}
-                    className={`px-3 py-1 rounded-md transition-all ${
-                      typeFilter === 'video' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
+                    className={`px-3 py-1 rounded-md transition-all ${typeFilter === 'video' ? 'bg-susrutha-brand text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                      }`}
                   >
                     Videos
                   </button>
                 </div>
 
                 {/* Upload New Asset Button inside picker */}
-                <label className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-semibold rounded-lg cursor-pointer hover:bg-slate-800 transition-all shrink-0">
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Upload New</span>
+                <label className={`flex items-center gap-1.5 px-3 py-1.5 ${uploading ? 'bg-susrutha-brand text-white opacity-95 cursor-not-allowed' : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 cursor-pointer hover:bg-slate-800'} text-xs font-semibold rounded-lg transition-all shrink-0`}>
+                  {uploading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-white" />
+                      <span>{uploadProgress < 100 ? `${uploadProgress}%` : 'Processing...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Upload New</span>
+                    </>
+                  )}
                   <input
                     type="file"
                     disabled={uploading}
@@ -378,6 +411,34 @@ export function MediaInput({
                 </label>
               </div>
             </div>
+
+            {/* Real-time Upload Progress Indicator in Picker Modal */}
+            {uploading && (
+              <div className="mx-4 mt-3 p-3.5 rounded-xl border border-susrutha-brand/30 bg-amber-50/80 dark:bg-amber-950/30 flex flex-col gap-2 transition-all shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Loader2 className="h-4 w-4 animate-spin text-susrutha-brand shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                        {uploadStatusText || 'Uploading media file...'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {selectedFileName} {uploadProgress === 100 ? '• Server is compressing & optimizing video' : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-xs font-extrabold text-susrutha-brand">
+                    {uploadProgress}%
+                  </span>
+                </div>
+                <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                  <div
+                    className="bg-susrutha-brand h-full rounded-full transition-all duration-300"
+                    style={{ width: `${Math.max(uploadProgress, 5)}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Media Items Grid */}
             <div className="p-4 overflow-y-auto flex-1 min-h-[300px]">
@@ -404,11 +465,10 @@ export function MediaInput({
                       <div
                         key={item._id || item.id || idx}
                         onClick={() => handleSelectMedia(item.url)}
-                        className={`group relative rounded-xl border-2 overflow-hidden cursor-pointer transition-all duration-200 bg-slate-50 dark:bg-slate-800 ${
-                          isSelected
+                        className={`group relative rounded-xl border-2 overflow-hidden cursor-pointer transition-all duration-200 bg-slate-50 dark:bg-slate-800 ${isSelected
                             ? 'border-susrutha-brand ring-2 ring-red-100 shadow-md'
                             : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 hover:shadow-sm'
-                        }`}
+                          }`}
                       >
                         {/* Thumbnail / Media Container */}
                         <div className="aspect-square w-full relative bg-slate-900/5 dark:bg-slate-900 flex items-center justify-center overflow-hidden">
@@ -547,6 +607,7 @@ export function MultiMediaInput({
         formData.append('file', files[i]);
         const res = await apiClient.post('/upload', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 300000,
         });
 
         const rawUrl = res.data?.data?.url || res.data?.url || res.data?.data?.path;
@@ -587,8 +648,8 @@ export function MultiMediaInput({
       acceptType === 'image'
         ? item.mimeType?.startsWith('image/')
         : acceptType === 'video'
-        ? item.mimeType?.startsWith('video/')
-        : true;
+          ? item.mimeType?.startsWith('video/')
+          : true;
     return matchesSearch && matchesType;
   });
 
@@ -700,11 +761,10 @@ export function MultiMediaInput({
                       <div
                         key={id}
                         onClick={() => toggleSelectMediaItem(item.url)}
-                        className={`relative rounded-xl overflow-hidden border cursor-pointer transition-all ${
-                          isSelected
+                        className={`relative rounded-xl overflow-hidden border cursor-pointer transition-all ${isSelected
                             ? 'border-amber-500 ring-2 ring-amber-500/50 shadow-md scale-[1.02]'
                             : 'border-slate-200 dark:border-slate-800 hover:border-amber-400/50'
-                        }`}
+                          }`}
                       >
                         <div className="aspect-square bg-slate-950 overflow-hidden">
                           <img src={finalUrl} alt={item.filename} className="w-full h-full object-cover" />

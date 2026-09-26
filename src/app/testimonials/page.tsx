@@ -27,6 +27,8 @@ export default function TestimonialsPage() {
   const [search, setSearch] = useState('');
   const [ratingFilter, setRatingFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isDeletingBatch, setIsDeletingBatch] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -128,10 +130,71 @@ export default function TestimonialsPage() {
     if (!id || !confirm('Are you sure you want to delete this testimonial?')) return;
     try {
       await apiClient.delete(`/testimonials/${id}`);
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
       fetchTestimonials();
     } catch (err) {
       console.error('Error deleting testimonial:', err);
       alert('Failed to delete testimonial');
+    }
+  };
+
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.checked) {
+      const allFilteredIds = filtered.map((t) => t._id).filter(Boolean) as string[];
+      setSelectedIds(allFilteredIds);
+    } else {
+      setSelectedIds([]);
+    }
+  };
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (
+      !confirm(
+        `Are you sure you want to delete ${selectedIds.length} selected testimonial(s)? This will remove them from the website.`
+      )
+    )
+      return;
+
+    setIsDeletingBatch(true);
+    try {
+      await Promise.all(selectedIds.map((id) => apiClient.delete(`/testimonials/${id}`)));
+      setSelectedIds([]);
+      await fetchTestimonials();
+    } catch (err: any) {
+      console.error('Error deleting selected testimonials:', err);
+      alert('Failed to delete some or all selected testimonials.');
+    } finally {
+      setIsDeletingBatch(false);
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    if (testimonials.length === 0) return;
+    if (
+      !confirm(
+        `WARNING: Are you sure you want to delete ALL ${testimonials.length} testimonials? This action will remove all review cards and video reviews from the website.`
+      )
+    )
+      return;
+
+    setIsDeletingBatch(true);
+    try {
+      const allIds = testimonials.map((t) => t._id).filter(Boolean) as string[];
+      await Promise.all(allIds.map((id) => apiClient.delete(`/testimonials/${id}`)));
+      setSelectedIds([]);
+      await fetchTestimonials();
+    } catch (err: any) {
+      console.error('Error deleting all testimonials:', err);
+      alert('Failed to delete all testimonials.');
+    } finally {
+      setIsDeletingBatch(false);
     }
   };
 
@@ -164,7 +227,30 @@ export default function TestimonialsPage() {
             Manage verified patient reviews, ratings, and featured homepage stories.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleDeleteSelected}
+              disabled={isDeletingBatch}
+              className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-red-700 transition-colors shadow-sm disabled:opacity-50"
+            >
+              {isDeletingBatch ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              <span>Delete Selected ({selectedIds.length})</span>
+            </button>
+          )}
+
+          {testimonials.length > 0 && (
+            <button
+              onClick={handleDeleteAll}
+              disabled={isDeletingBatch}
+              className="flex items-center gap-1.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 px-3.5 py-2 text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors shadow-sm disabled:opacity-50"
+              title="Delete all testimonials"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Delete All</span>
+            </button>
+          )}
+
           <button
             onClick={handleExportCSV}
             className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-slate-50 transition-colors shadow-sm"
@@ -220,6 +306,32 @@ export default function TestimonialsPage() {
         </div>
       </div>
 
+      {/* Selection Status Banner */}
+      {selectedIds.length > 0 && (
+        <div className="flex items-center justify-between p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl shadow-xs">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+            <CheckCircle2 className="h-4 w-4 text-amber-600" />
+            <span>{selectedIds.length} testimonial(s) selected</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setSelectedIds([])}
+              className="text-xs text-muted-foreground hover:text-foreground font-semibold px-2 py-1"
+            >
+              Clear Selection
+            </button>
+            <button
+              onClick={handleDeleteSelected}
+              disabled={isDeletingBatch}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold shadow-xs disabled:opacity-50"
+            >
+              {isDeletingBatch ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              <span>Delete Selected ({selectedIds.length})</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="flex items-center justify-center p-12 text-muted-foreground space-x-2">
           <Loader2 className="h-6 w-6 animate-spin text-susrutha-brand" />
@@ -235,6 +347,15 @@ export default function TestimonialsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-muted/50 text-xs font-semibold uppercase text-muted-foreground">
                 <tr>
+                  <th className="px-4 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={filtered.length > 0 && selectedIds.length === filtered.length}
+                      onChange={handleSelectAll}
+                      className="rounded border-slate-300 text-susrutha-brand focus:ring-susrutha-brand h-4 w-4 cursor-pointer"
+                      aria-label="Select all testimonials"
+                    />
+                  </th>
                   <th className="px-4 py-3">Patient Profile</th>
                   <th className="px-4 py-3">Treatment / Location</th>
                   <th className="px-4 py-3">Rating</th>
@@ -245,9 +366,25 @@ export default function TestimonialsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtered.map((item) => (
-                  <tr key={item._id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3 font-semibold text-foreground flex items-center gap-3">
+                {filtered.map((item) => {
+                  const isSelected = Boolean(item._id && selectedIds.includes(item._id));
+                  return (
+                    <tr
+                      key={item._id}
+                      className={`hover:bg-muted/30 transition-colors ${
+                        isSelected ? 'bg-amber-50/60 dark:bg-amber-950/20' : ''
+                      }`}
+                    >
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => item._id && handleToggleSelect(item._id)}
+                          className="rounded border-slate-300 text-susrutha-brand focus:ring-susrutha-brand h-4 w-4 cursor-pointer"
+                          aria-label={`Select ${item.patientName}`}
+                        />
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-foreground flex items-center gap-3">
                       {item.patientPhoto ? (
                         <img src={item.patientPhoto} alt={item.patientName} className="h-9 w-9 rounded-full object-cover border border-slate-200" />
                       ) : null}
@@ -302,7 +439,8 @@ export default function TestimonialsPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1/admin';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5001/api/v1/admin';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -14,8 +14,9 @@ export const apiClient = axios.create({
 // Request Interceptor: Attach JWT Bearer Token & normalize route paths
 apiClient.interceptors.request.use(
   (config) => {
-    if (config.data instanceof FormData) {
+    if (config.data instanceof FormData || (config.url && config.url.includes('/upload'))) {
       delete config.headers['Content-Type'];
+      config.timeout = 300000; // 5 minutes for video/media uploads to prevent timeout
     }
     if (config.url && config.url.startsWith('/admin/')) {
       config.url = config.url.substring(6);
