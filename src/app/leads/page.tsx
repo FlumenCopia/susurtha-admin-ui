@@ -198,7 +198,7 @@ export default function LeadsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Patient Inquiries & Leads</h1>
           <p className="text-sm text-muted-foreground">
-            Multi-format customer leads categorized by Care Package Bookings, Therapies, Inquiries, and Feedback.
+            Contact leads and patient inquiries submitted from the website.
           </p>
         </div>
         <button
@@ -214,14 +214,9 @@ export default function LeadsPage() {
       <div className="border-b border-border">
         <nav className="-mb-px flex space-x-6 overflow-x-auto">
           {[
-            { label: 'All Customer Leads', value: 'ALL' },
-            { label: 'Package Bookings', value: 'PACKAGE_BOOKING', icon: PackageCheck, color: 'text-purple-600' },
-            { label: 'Single Treatments', value: 'SINGLE_TREATMENT', icon: Stethoscope, color: 'text-blue-600' },
-            { label: 'General Inquiries', value: 'GENERAL_INQUIRY', icon: MessageSquare, color: 'text-emerald-600' },
-            { label: 'Ratings & Reviews', value: 'FEEDBACK_RATING', icon: Star, color: 'text-amber-500' },
+            { label: 'Contact Leads', value: 'ALL' },
           ].map((tab) => {
             const isActive = selectedLeadType === tab.value;
-            const Icon = tab.icon;
             return (
               <button
                 key={tab.value}
@@ -235,7 +230,6 @@ export default function LeadsPage() {
                     : 'border-transparent text-muted-foreground hover:border-slate-300 hover:text-foreground'
                 }`}
               >
-                {Icon && <Icon className={`h-4 w-4 ${tab.color}`} />}
                 <span>{tab.label}</span>
               </button>
             );
