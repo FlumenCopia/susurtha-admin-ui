@@ -84,7 +84,7 @@ export default function TreatmentsPage() {
   const emptyFormData: Partial<TreatmentItem> = {
     title: '',
     slug: '',
-    category: 'Panchakarma',
+    category: '',
     malayalam: '',
     shortDescription: '',
     fullDescription: '',
@@ -570,8 +570,7 @@ export default function TreatmentsPage() {
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Category</label>
                       <input
                         type="text"
-                        required
-                        value={formData.category || 'Panchakarma'}
+                        value={formData.category || ''}
                         onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                         placeholder="e.g. Panchakarma, External Therapy"
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-susrutha-brand focus:outline-none focus:ring-2 focus:ring-red-100"

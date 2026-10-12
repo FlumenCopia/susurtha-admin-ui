@@ -16,10 +16,10 @@ export const AuthGuard = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    const token = localStorage.getItem('susrutha_token');
+    const token = typeof window !== 'undefined' ? localStorage.getItem('susrutha_token') : null;
     if (!token) {
       setIsAuthenticated(false);
-      router.push('/login');
+      router.replace('/login');
     } else {
       setIsAuthenticated(true);
     }
