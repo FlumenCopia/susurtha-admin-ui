@@ -28,8 +28,8 @@ interface TreatmentItem {
   fullDescription?: string;
   coverImage?: string;
   galleryImages?: string[];
-  durationMinutes: number;
-  recommendedDays: number;
+  durationMinutes?: string | number;
+  recommendedDays?: string | number;
   indications?: string[];
   benefits?: string[];
   contraindications?: string[];
@@ -90,8 +90,8 @@ export default function TreatmentsPage() {
     fullDescription: '',
     coverImage: '',
     galleryImages: [],
-    durationMinutes: 60,
-    recommendedDays: 14,
+    durationMinutes: '',
+    recommendedDays: '',
     indications: [],
     benefits: [],
     contraindications: [],
@@ -580,20 +580,22 @@ export default function TreatmentsPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Session Duration (Mins)</label>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Session Duration</label>
                       <input
-                        type="number"
-                        value={formData.durationMinutes || 60}
-                        onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
+                        type="text"
+                        value={formData.durationMinutes ?? ''}
+                        onChange={(e) => setFormData({ ...formData, durationMinutes: e.target.value })}
+                        placeholder="e.g. 60 Mins, 45-60 mins"
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-susrutha-brand focus:outline-none focus:ring-2 focus:ring-red-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Recommended Days</label>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Recommended Days / Protocol</label>
                       <input
-                        type="number"
-                        value={formData.recommendedDays || 14}
-                        onChange={(e) => setFormData({ ...formData, recommendedDays: Number(e.target.value) })}
+                        type="text"
+                        value={formData.recommendedDays ?? ''}
+                        onChange={(e) => setFormData({ ...formData, recommendedDays: e.target.value })}
+                        placeholder="e.g. 7-14 Days, 14 Days"
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-susrutha-brand focus:outline-none focus:ring-2 focus:ring-red-100"
                       />
                     </div>

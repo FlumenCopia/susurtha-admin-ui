@@ -95,11 +95,11 @@ export default function ConditionsPage() {
   const handleOpenAddModal = () => {
     setFormData({
       title: '',
-      category: 'Spine & Joint Health',
+      category: '',
       shortDescription: '',
       fullDescription: '',
       coverImage: '',
-      ayurvedicRootCause: 'Vata Dosha Imbalance',
+      ayurvedicRootCause: '',
       symptoms: [],
       recommendedTreatmentIds: [],
       specialistDoctorIds: [],
@@ -265,11 +265,15 @@ export default function ConditionsPage() {
                       <span>{c.title}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-xs font-medium">
-                        {c.category}
-                      </span>
+                      {c.category ? (
+                        <span className="rounded-full bg-blue-50 text-blue-700 px-2.5 py-0.5 text-xs font-medium">
+                          {c.category}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">-</span>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-xs truncate">{c.ayurvedicRootCause || 'Vata Dosha'}</td>
+                    <td className="px-4 py-3 text-xs text-muted-foreground max-w-xs truncate">{c.ayurvedicRootCause || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground max-w-sm truncate">{c.shortDescription}</td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
@@ -342,8 +346,7 @@ export default function ConditionsPage() {
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Category</label>
                   <input
                     type="text"
-                    required
-                    value={formData.category || 'Spine & Joint Health'}
+                    value={formData.category || ''}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     placeholder="e.g. Spine & Joint Health"
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-susrutha-brand focus:outline-none focus:ring-2 focus:ring-red-100"
