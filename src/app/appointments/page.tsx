@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
 import { apiClient } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
-import { Calendar, Plus, Clock, CheckCircle2, AlertCircle, Search, Edit, Eye, X, Loader2, Download, UserCheck, FileText, Phone, Mail, MapPin, Activity } from 'lucide-react';
+import { Calendar, Plus, Clock, CheckCircle2, AlertCircle, Search, Edit, Eye, Trash2, X, Loader2, Download, UserCheck, FileText, Phone, Mail, MapPin, Activity } from 'lucide-react';
 import { InfiniteSelect, SelectOption } from '@/components/ui/InfiniteSelect';
 
 const fetchDoctorOptions = async (query: string, page: number) => {
@@ -214,6 +214,17 @@ export default function AppointmentsPage() {
     }
   };
 
+  const handleDelete = async (id?: string) => {
+    if (!id || !confirm('Are you sure you want to delete this appointment booking?')) return;
+    try {
+      await apiClient.delete(`/appointments/${id}`);
+      fetchAppointments();
+    } catch (err: any) {
+      console.error('Error deleting appointment:', err);
+      alert(err.response?.data?.message || 'Failed to delete appointment');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -329,6 +340,13 @@ export default function AppointmentsPage() {
                           title="Update Appointment"
                         >
                           <Edit className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(apt._id || apt.id)}
+                          className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                          title="Delete Appointment"
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
