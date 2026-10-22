@@ -22,6 +22,7 @@ import {
   Search,
   Filter,
   Trash2,
+  Globe,
 } from 'lucide-react';
 
 interface LeadItem {
@@ -32,7 +33,7 @@ interface LeadItem {
   email?: string;
   subject?: string;
   message?: string;
-  leadType?: 'PACKAGE_BOOKING' | 'SINGLE_TREATMENT' | 'GENERAL_INQUIRY' | 'FEEDBACK_RATING';
+  leadType?: 'PACKAGE_BOOKING' | 'SINGLE_TREATMENT' | 'GENERAL_INQUIRY' | 'FEEDBACK_RATING' | 'INTERNATIONAL_PATIENT';
   packageId?: any;
   treatmentId?: any;
   doctorId?: any;
@@ -44,6 +45,30 @@ interface LeadItem {
   status: 'NEW' | 'CONTACTED' | 'SCHEDULED' | 'CLOSED';
   notes?: string;
   createdAt: string;
+}
+
+function parseInternationalDetails(lead: Partial<LeadItem>) {
+  const msg = lead.message || '';
+  const subj = lead.subject || '';
+
+  let country = '';
+  const countryMatch = msg.match(/Country of Residence:\s*([^\n\r]+)/i);
+  if (countryMatch && countryMatch[1]) {
+    country = countryMatch[1].trim();
+  } else {
+    const subjMatch = subj.match(/International Patient Enquiry\s*-\s*([^\n\r]+)/i);
+    if (subjMatch && subjMatch[1] && subjMatch[1].toLowerCase() !== 'overseas') {
+      country = subjMatch[1].trim();
+    }
+  }
+
+  let arrival = '';
+  const arrivalMatch = msg.match(/Preferred Arrival Date:\s*([^\n\r]+)/i);
+  if (arrivalMatch && arrivalMatch[1]) {
+    arrival = arrivalMatch[1].trim();
+  }
+
+  return { country, arrival };
 }
 
 export default function LeadsPage() {
@@ -82,27 +107,42 @@ export default function LeadsPage() {
           const subj = (item.subject || '').toLowerCase();
           const msg = (item.message || '').toLowerCase();
 
+          const isInternational =
+            item.leadType === 'INTERNATIONAL_PATIENT' ||
+            subj.includes('international') ||
+            msg.includes('international patient') ||
+            msg.includes('country of residence:') ||
+            msg.includes('[form: international');
+
           const isPkg =
-            item.leadType === 'PACKAGE_BOOKING' ||
-            Boolean(item.packageId) ||
-            subj.includes('package') ||
-            msg.includes('package');
+            !isInternational && (
+              item.leadType === 'PACKAGE_BOOKING' ||
+              Boolean(item.packageId) ||
+              subj.includes('package') ||
+              msg.includes('package')
+            );
 
           const isSingle =
-            item.leadType === 'SINGLE_TREATMENT' ||
-            Boolean(item.treatmentId) ||
-            subj.includes('treatment') ||
-            subj.includes('therapy') ||
-            msg.includes('treatment') ||
-            msg.includes('therapy');
+            !isInternational && !isPkg && (
+              item.leadType === 'SINGLE_TREATMENT' ||
+              Boolean(item.treatmentId) ||
+              subj.includes('treatment') ||
+              subj.includes('therapy') ||
+              msg.includes('treatment') ||
+              msg.includes('therapy')
+            );
 
           const isRating =
-            item.leadType === 'FEEDBACK_RATING' ||
-            Boolean(item.rating) ||
-            subj.includes('rating') ||
-            subj.includes('feedback');
+            !isInternational && !isPkg && !isSingle && (
+              item.leadType === 'FEEDBACK_RATING' ||
+              Boolean(item.rating) ||
+              subj.includes('rating') ||
+              subj.includes('feedback')
+            );
 
-          const derivedType = isPkg
+          const derivedType = isInternational
+            ? 'INTERNATIONAL_PATIENT'
+            : isPkg
             ? 'PACKAGE_BOOKING'
             : isSingle
             ? 'SINGLE_TREATMENT'
@@ -144,7 +184,8 @@ export default function LeadsPage() {
       'Susrutha_Patient_Leads',
       [
         { header: 'ID', accessor: (l) => l.id || l._id || '' },
-        { header: 'Type', accessor: (l) => l.leadType || 'INQUIRY' },
+        { header: 'Type', accessor: (l) => l.leadType === 'INTERNATIONAL_PATIENT' ? 'INTERNATIONAL_PATIENT' : (l.leadType || 'INQUIRY') },
+        { header: 'Country', accessor: (l) => parseInternationalDetails(l).country || 'India' },
         { header: 'Name', accessor: (l) => l.name },
         { header: 'Phone', accessor: (l) => l.phone },
         { header: 'Email', accessor: (l) => l.email || '' },
@@ -214,7 +255,12 @@ export default function LeadsPage() {
       <div className="border-b border-border">
         <nav className="-mb-px flex space-x-6 overflow-x-auto">
           {[
-            { label: 'Contact Leads', value: 'ALL' },
+            { label: 'All Leads', value: 'ALL' },
+            { label: '🌍 International Patients', value: 'INTERNATIONAL_PATIENT' },
+            { label: 'Care Packages', value: 'PACKAGE_BOOKING' },
+            { label: 'Single Therapies', value: 'SINGLE_TREATMENT' },
+            { label: 'Feedback & Ratings', value: 'FEEDBACK_RATING' },
+            { label: 'General Inquiries', value: 'GENERAL_INQUIRY' },
           ].map((tab) => {
             const isActive = selectedLeadType === tab.value;
             return (
@@ -252,6 +298,23 @@ export default function LeadsPage() {
               className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-susrutha-brand"
             />
           </div>
+
+          {/* Category Dropdown */}
+          <select
+            value={selectedLeadType}
+            onChange={(e) => {
+              setSelectedLeadType(e.target.value);
+              setPage(1);
+            }}
+            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground focus:outline-none"
+          >
+            <option value="ALL">All Categories</option>
+            <option value="INTERNATIONAL_PATIENT">🌍 International Patients</option>
+            <option value="PACKAGE_BOOKING">Care Packages</option>
+            <option value="SINGLE_TREATMENT">Single Therapies</option>
+            <option value="FEEDBACK_RATING">Feedback & Ratings</option>
+            <option value="GENERAL_INQUIRY">General Inquiries</option>
+          </select>
 
           {/* Status Filter */}
           <select
@@ -301,15 +364,26 @@ export default function LeadsPage() {
               </thead>
               <tbody className="divide-y divide-border">
                 {leads.map((lead) => {
+                  const isInternational = lead.leadType === 'INTERNATIONAL_PATIENT';
                   const isPkg = lead.leadType === 'PACKAGE_BOOKING';
                   const isSingle = lead.leadType === 'SINGLE_TREATMENT';
                   const isRating = lead.leadType === 'FEEDBACK_RATING';
+                  const intlDetails = isInternational ? parseInternationalDetails(lead) : null;
 
                   return (
-                    <tr key={lead.id || lead._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr
+                      key={lead.id || lead._id}
+                      className={`hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors ${
+                        isInternational ? 'bg-emerald-50/30 dark:bg-emerald-950/10' : ''
+                      }`}
+                    >
                       {/* Format Badge */}
                       <td className="px-6 py-4 whitespace-nowrap">
-                        {isPkg ? (
+                        {isInternational ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-xs font-bold text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-700 dark:text-emerald-300 shadow-sm">
+                            <Globe className="h-3.5 w-3.5 mr-1 text-emerald-700 dark:text-emerald-400" /> International Patient
+                          </span>
+                        ) : isPkg ? (
                           <span className="inline-flex items-center rounded-full bg-purple-50 border border-purple-200 px-2.5 py-1 text-xs font-bold text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
                             <PackageCheck className="h-3.5 w-3.5 mr-1 text-purple-600" /> Care Package
                           </span>
@@ -344,7 +418,19 @@ export default function LeadsPage() {
 
                       {/* Package / Details */}
                       <td className="px-6 py-4">
-                        {isPkg && lead.packageId ? (
+                        {isInternational ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="inline-flex items-center rounded bg-emerald-100 border border-emerald-300 px-2 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200">
+                                📍 {intlDetails?.country || 'Overseas Patient'}
+                              </span>
+                            </div>
+                            <div className="font-semibold text-foreground text-xs">{lead.subject || 'International Patient Enquiry'}</div>
+                            <div className="text-xs text-muted-foreground max-w-xs line-clamp-2 mt-0.5">
+                              {lead.message || 'No additional message.'}
+                            </div>
+                          </div>
+                        ) : isPkg && lead.packageId ? (
                           <div className="space-y-1">
                             <div className="font-bold text-purple-900 dark:text-purple-200 text-sm">
                               {lead.packageId.title}
@@ -484,6 +570,24 @@ export default function LeadsPage() {
                   <span>📞 {currentLead.phone}</span>
                   {currentLead.email && <span>✉️ {currentLead.email}</span>}
                 </div>
+                {currentLead.leadType === 'INTERNATIONAL_PATIENT' && (
+                  <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                      <Globe className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>🌍 International Patient Journey Enquiry</span>
+                    </div>
+                    {parseInternationalDetails(currentLead).country && (
+                      <div className="text-xs text-emerald-800 dark:text-emerald-200">
+                        <strong>Country of Residence:</strong> {parseInternationalDetails(currentLead).country}
+                      </div>
+                    )}
+                    {parseInternationalDetails(currentLead).arrival && (
+                      <div className="text-xs text-emerald-800 dark:text-emerald-200">
+                        <strong>Preferred Arrival:</strong> {parseInternationalDetails(currentLead).arrival}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {currentLead.packageId && (
                   <div className="text-xs font-semibold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/50 p-2 rounded">
                     Package: {currentLead.packageId.title} ({currentLead.packageId.durationDays || 7} Days • ₹{currentLead.packageId.price})
