@@ -5,12 +5,22 @@ import { useBranch } from '@/context/BranchContext';
 import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
 import { MediaInput } from '@/components/MediaInput';
-import { Stethoscope, Plus, Search, Grid, List, Edit, Loader2, Download, X, Trash2, Star, ShieldCheck } from 'lucide-react';
+import { Stethoscope, Plus, Search, Grid, List, Edit, Loader2, Download, X, Trash2, Star, ShieldCheck, Calendar } from 'lucide-react';
+import { BranchScheduleEditor, createDefaultScheduleForBranch } from '@/components/doctors/BranchScheduleEditor';
+import {
+  BranchScheduleConfig,
+  DoctorBranchScheduleForm,
+  formatScheduleSummary,
+  formatTimeRange12h,
+  generateScheduleSlots,
+} from '@/lib/scheduleUtils';
 
 interface BranchOption {
   _id: string;
   name: string;
   code: string;
+  opdTimings?: string;
+  scheduleConfig?: BranchScheduleConfig;
 }
 
 interface DepartmentOption {
@@ -30,6 +40,7 @@ interface DoctorItem {
   specialties: string[];
   languagesSpoken?: string[];
   assignedBranchIds: (string | BranchOption)[];
+  availability?: any[];
   departmentId?: string | DepartmentOption;
   consultationFee: number;
   experienceYears: number;
@@ -50,6 +61,7 @@ interface DoctorForm {
   specialties: string;
   languagesSpoken: string;
   assignedBranchIds: string[];
+  availability: DoctorBranchScheduleForm[];
   departmentId: string;
   consultationFee: number;
   experienceYears: number;
@@ -83,6 +95,7 @@ export default function DoctorsPage() {
     specialties: '',
     languagesSpoken: 'English, Malayalam',
     assignedBranchIds: [],
+    availability: [],
     departmentId: '',
     consultationFee: 500,
     experienceYears: 5,
@@ -99,7 +112,15 @@ export default function DoctorsPage() {
     try {
       const res = await apiClient.get('/admin/branches?all=true');
       if (res.data?.success && Array.isArray(res.data.data)) {
-        setBranches(res.data.data.map((b: any) => ({ _id: b._id, name: b.name, code: b.code })));
+        setBranches(
+          res.data.data.map((b: any) => ({
+            _id: b._id,
+            name: b.name,
+            code: b.code,
+            opdTimings: b.opdTimings,
+            scheduleConfig: b.scheduleConfig,
+          }))
+        );
       }
     } catch (err) {
       console.error('Error fetching branches:', err);
@@ -196,8 +217,57 @@ export default function DoctorsPage() {
   const toSlug = (name: string) =>
     name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+  const hydrateDoctorAvailabilityList = (doc: DoctorItem, branchIds: string[]): DoctorBranchScheduleForm[] => {
+    const existing = Array.isArray(doc.availability) ? doc.availability : [];
+    return branchIds
+      .map((bId) => {
+        const bObj = branches.find((br) => br._id === bId);
+        if (!bObj) return null;
+        const match = existing.find((a: any) => {
+          const aId = typeof a.branchId === 'object' ? String(a.branchId?._id || '') : String(a.branchId || '');
+          const aCode = String(a.branchCode || a.branchId?.code || '').toUpperCase();
+          return aId === bObj._id || (bObj.code && aCode === bObj.code.toUpperCase());
+        });
+        if (!match) {
+          return createDefaultScheduleForBranch(bObj);
+        }
+        const defaults = createDefaultScheduleForBranch(bObj);
+        const startTime = match.startTime || defaults.startTime;
+        const endTime = match.endTime || defaults.endTime;
+        const breakStart = match.breakStart || '';
+        const breakEnd = match.breakEnd || '';
+        const slotDurationMinutes = match.slotDurationMinutes || defaults.slotDurationMinutes;
+        const days = Array.isArray(match.days) ? match.days : defaults.days;
+        const monthlyRules = Array.isArray(match.monthlyRules) ? match.monthlyRules : [];
+        const timeSlots =
+          Array.isArray(match.timeSlots) && match.timeSlots.length > 0
+            ? match.timeSlots
+            : generateScheduleSlots(startTime, endTime, slotDurationMinutes, breakStart, breakEnd);
+        return {
+          branchId: bObj._id,
+          branchCode: bObj.code,
+          branchName: bObj.name,
+          days,
+          monthlyRules,
+          useBranchTimings: Boolean(match.useBranchTimings),
+          startTime,
+          endTime,
+          breakStart,
+          breakEnd,
+          slotDurationMinutes,
+          timings: match.timings || formatTimeRange12h(startTime, endTime) || defaults.timings,
+          scheduleSummary: match.scheduleSummary || formatScheduleSummary(days, monthlyRules),
+          timeSlots,
+          blockedDates: Array.isArray(match.blockedDates) ? match.blockedDates : [],
+          maxPatientsPerSlot: match.maxPatientsPerSlot || 1,
+        };
+      })
+      .filter((item): item is DoctorBranchScheduleForm => item !== null);
+  };
+
   const handleOpenAddModal = () => {
     setEditingId(null);
+    const defaultBranchIds = branches.length > 0 ? [branches[0]._id] : [];
     setForm({
       name: '',
       qualifications: 'BAMS',
@@ -205,7 +275,8 @@ export default function DoctorsPage() {
       registrationNumber: '',
       specialties: '',
       languagesSpoken: 'English, Malayalam',
-      assignedBranchIds: branches.length > 0 ? [branches[0]._id] : [],
+      assignedBranchIds: defaultBranchIds,
+      availability: branches.length > 0 ? [createDefaultScheduleForBranch(branches[0])] : [],
       departmentId: departments.length > 0 ? departments[0]._id : '',
       consultationFee: 500,
       experienceYears: 5,
@@ -222,6 +293,9 @@ export default function DoctorsPage() {
 
   const handleOpenEditModal = (doc: DoctorItem) => {
     setEditingId(doc._id || doc.id || null);
+    const branchIds = (doc.assignedBranchIds || []).map((b) =>
+      typeof b === 'object' && b !== null ? b._id : String(b)
+    );
     setForm({
       name: doc.name || '',
       qualifications: doc.qualifications || 'BAMS',
@@ -229,9 +303,8 @@ export default function DoctorsPage() {
       registrationNumber: doc.registrationNumber || '',
       specialties: Array.isArray(doc.specialties) ? doc.specialties.join(', ') : '',
       languagesSpoken: Array.isArray(doc.languagesSpoken) ? doc.languagesSpoken.join(', ') : 'English, Malayalam',
-      assignedBranchIds: (doc.assignedBranchIds || []).map((b) =>
-        typeof b === 'object' && b !== null ? b._id : String(b)
-      ),
+      assignedBranchIds: branchIds,
+      availability: hydrateDoctorAvailabilityList(doc, branchIds),
       departmentId: typeof doc.departmentId === 'object' && doc.departmentId !== null ? doc.departmentId._id : String(doc.departmentId || ''),
       consultationFee: doc.consultationFee || 500,
       experienceYears: doc.experienceYears || 5,
@@ -249,11 +322,22 @@ export default function DoctorsPage() {
   const handleBranchToggle = (branchId: string) => {
     setForm((prev) => {
       const already = prev.assignedBranchIds.includes(branchId);
+      const nextIds = already
+        ? prev.assignedBranchIds.filter((id) => id !== branchId)
+        : [...prev.assignedBranchIds, branchId];
+
+      let nextAvail = prev.availability.filter((a) => nextIds.includes(a.branchId));
+      if (!already) {
+        const bObj = branches.find((b) => b._id === branchId);
+        if (bObj && !nextAvail.some((a) => a.branchId === branchId)) {
+          nextAvail = [...nextAvail, createDefaultScheduleForBranch(bObj)];
+        }
+      }
+
       return {
         ...prev,
-        assignedBranchIds: already
-          ? prev.assignedBranchIds.filter((id) => id !== branchId)
-          : [...prev.assignedBranchIds, branchId],
+        assignedBranchIds: nextIds,
+        availability: nextAvail,
       };
     });
   };
@@ -283,6 +367,7 @@ export default function DoctorsPage() {
       specialties: form.specialties.split(',').map((s) => s.trim()).filter(Boolean),
       languagesSpoken: form.languagesSpoken.split(',').map((s) => s.trim()).filter(Boolean),
       assignedBranchIds: form.assignedBranchIds,
+      availability: form.availability,
       consultationFee: form.consultationFee,
       experienceYears: form.experienceYears,
       isDirector: form.isDirector,
@@ -421,7 +506,23 @@ export default function DoctorsPage() {
                     <td className="px-6 py-4 text-xs text-foreground">
                       {Array.isArray(doc.specialties) ? doc.specialties.slice(0, 2).join(', ') : '—'}
                     </td>
-                    <td className="px-6 py-4 text-xs text-muted-foreground">{getDoctorBranchCodes(doc)}</td>
+                    <td className="px-6 py-4 text-xs text-muted-foreground">
+                      <div className="font-semibold text-foreground">{getDoctorBranchCodes(doc)}</div>
+                      {Array.isArray(doc.availability) && doc.availability.length > 0 && (
+                        <div className="mt-1 space-y-0.5 text-[11px] text-slate-500">
+                          {doc.availability.map((av: any, idx: number) => (
+                            <div key={idx} className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3 text-susrutha-brand shrink-0" />
+                              <span>
+                                <strong>{av.branchCode || 'OPD'}:</strong>{' '}
+                                {av.scheduleSummary || formatScheduleSummary(av.days, av.monthlyRules)}{' '}
+                                {av.timings ? `(${av.timings})` : ''}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-xs font-bold text-emerald-600">₹{doc.consultationFee}</td>
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
@@ -704,6 +805,39 @@ export default function DoctorsPage() {
                   })}
                 </div>
               </div>
+
+              {/* Per-Branch Schedule & Recurring Rules */}
+              {form.assignedBranchIds.length > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Consultation Timings &amp; Weekly / Monthly Repeat Schedule
+                  </label>
+                  <div className="space-y-3">
+                    {form.assignedBranchIds.map((bId) => {
+                      const branchObj = branches.find((b) => b._id === bId);
+                      if (!branchObj) return null;
+                      const sched =
+                        form.availability.find((a) => a.branchId === bId) ||
+                        createDefaultScheduleForBranch(branchObj);
+                      return (
+                        <BranchScheduleEditor
+                          key={bId}
+                          branch={branchObj}
+                          schedule={sched}
+                          onChange={(updated) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              availability: prev.availability.some((a) => a.branchId === bId)
+                                ? prev.availability.map((a) => (a.branchId === bId ? updated : a))
+                                : [...prev.availability, updated],
+                            }))
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Fee */}

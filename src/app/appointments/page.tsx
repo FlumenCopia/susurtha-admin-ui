@@ -4,29 +4,26 @@ import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
 import { apiClient } from '@/lib/api-client';
 import { exportToCSV } from '@/lib/export';
-import { Calendar, Plus, Clock, CheckCircle2, AlertCircle, Search, Edit, Eye, Trash2, X, Loader2, Download, UserCheck, FileText, Phone, Mail, MapPin, Activity } from 'lucide-react';
-import { InfiniteSelect, SelectOption } from '@/components/ui/InfiniteSelect';
+import { Calendar, Plus, Clock, CheckCircle2, AlertCircle, AlertTriangle, Search, Edit, Eye, Trash2, X, Loader2, Download, UserCheck, FileText, Phone, Mail, MapPin, Activity } from 'lucide-react';
+import {
+  AvailabilityCheckResult,
+  DoctorAvailabilityCheckerPanel,
+} from '@/components/appointments/DoctorAvailabilityCheckerPanel';
 
-const fetchDoctorOptions = async (query: string, page: number) => {
-  try {
-    const res = await apiClient.get('/doctors', {
-      params: { q: query, page, limit: 20 },
-    });
-    const items = res.data?.data || res.data || [];
-    const meta = res.data?.meta || {};
-    const options: SelectOption[] = items.map((doc: any) => ({
-      label: doc.name,
-      value: doc.name,
-      sublabel: `${doc.designation || 'Physician'} ${doc.qualifications ? `(${doc.qualifications})` : ''}`,
-    }));
-    return {
-      options,
-      hasMore: page < (meta.totalPages || 1),
-    };
-  } catch (err) {
-    return { options: [], hasMore: false };
-  }
-};
+interface BranchOption {
+  _id: string;
+  name: string;
+  code: string;
+  opdTimings?: string;
+}
+
+interface DoctorOption {
+  _id: string;
+  name: string;
+  designation?: string;
+  qualifications?: string;
+  assignedBranchIds?: ({ _id: string; code: string } | string)[];
+}
 
 interface AppointmentItem {
   _id?: string;
@@ -37,7 +34,9 @@ interface AppointmentItem {
   patientEmail?: string;
   patientAge?: number;
   patientGender?: string;
+  doctorId?: string;
   doctorName: string;
+  branchId?: string;
   branchCode: string;
   branchName?: string;
   date: string;
@@ -46,6 +45,16 @@ interface AppointmentItem {
   symptomsNote?: string;
   adminNotes?: string;
   status: 'CONFIRMED' | 'PENDING' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+  conflictCheck?: {
+    dateKey: string;
+    scheduleValid: boolean;
+    scheduleNote: string;
+    confirmedPeers: number;
+    pendingPeers: number;
+    totalPeers: number;
+    maxPerSlot: number;
+    hasSlotClash: boolean;
+  };
   createdAt?: string;
   updatedAt?: string;
 }
@@ -53,20 +62,40 @@ interface AppointmentItem {
 export default function AppointmentsPage() {
   const { selectedBranchId, isBranchMatching } = useBranch();
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [doctors, setDoctors] = useState<DoctorOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [showChecker, setShowChecker] = useState(true);
 
   // Edit / Form Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentApt, setCurrentApt] = useState<Partial<AppointmentItem> | null>(null);
+  const [modalAvailCheck, setModalAvailCheck] = useState<AvailabilityCheckResult | null>(null);
+  const [modalAvailLoading, setModalAvailLoading] = useState(false);
 
   // View Details Modal State
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [viewApt, setViewApt] = useState<AppointmentItem | null>(null);
+  const [viewAvailCheck, setViewAvailCheck] = useState<AvailabilityCheckResult | null>(null);
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+
+  useEffect(() => {
+    Promise.all([
+      apiClient.get('/admin/branches?all=true').catch(() => null),
+      apiClient.get('/admin/doctors?all=true').catch(() => null),
+    ]).then(([bRes, dRes]) => {
+      if (bRes?.data?.success && Array.isArray(bRes.data.data)) {
+        setBranches(bRes.data.data);
+      }
+      if (dRes?.data?.success && Array.isArray(dRes.data.data)) {
+        setDoctors(dRes.data.data);
+      }
+    });
+  }, []);
 
   const fetchAppointments = async () => {
     setIsLoading(true);
@@ -89,15 +118,21 @@ export default function AppointmentsPage() {
           patientEmail: item.patientEmail || item.patient?.email || '',
           patientAge: item.patientAge,
           patientGender: item.patientGender,
-          doctorName: item.doctorName || item.doctorId?.name || 'Assigned Consultant',
-          branchCode: item.branchCode || item.branchId?.code || 'KTK',
-          branchName: item.branchId?.name || (item.branchCode === 'KWR' ? 'Kowdiar City OP' : 'Kattakada Inpatient'),
-          date: item.date || item.preferredDate?.split('T')[0] || '2026-07-28',
-          timeSlot: item.timeSlot || item.preferredTimeSlot || '10:00 AM',
-          consultationType: item.consultationType || 'General Consultation',
+          doctorId: typeof item.doctorId === 'object' ? item.doctorId?._id : item.doctorId,
+          doctorName: item.doctorId?.name || item.doctorName || 'Assigned Consultant',
+          branchId: typeof item.branchId === 'object' ? item.branchId?._id : item.branchId,
+          branchCode: item.branchId?.code || item.branchCode || 'KTK',
+          branchName:
+            item.branchId?.name ||
+            branches.find((b) => b.code === item.branchCode)?.name ||
+            (item.branchCode === 'KDR' || item.branchCode === 'KWR' ? 'Kowdiar City OP' : 'Kattakada Inpatient'),
+          date: item.date || item.preferredDateKey || item.preferredDate?.split('T')[0] || new Date().toISOString().split('T')[0],
+          timeSlot: item.preferredTimeSlot || item.timeSlot || '10:00 AM',
+          consultationType: item.consultationType || 'OPD_INPERSON',
           symptomsNote: item.symptomsNote || '',
           adminNotes: item.adminNotes || '',
-          status: item.status || 'CONFIRMED',
+          status: item.status || 'PENDING',
+          conflictCheck: item.conflictCheck,
           createdAt: item.createdAt,
         }));
         setAppointments(mapped);
@@ -153,15 +188,111 @@ export default function AppointmentsPage() {
     );
   };
 
-  const handleOpenAddModal = () => {
+  // Live Availability Cross-Check inside Edit/Manage Modal
+  useEffect(() => {
+    if (!isModalOpen || !currentApt) {
+      setModalAvailCheck(null);
+      return;
+    }
+    const bRef = currentApt.branchId || currentApt.branchCode;
+    const dRef = currentApt.doctorId || currentApt.doctorName;
+    const dateRef = currentApt.date;
+    if (!bRef || !dRef || !dateRef) return;
+
+    let active = true;
+    setModalAvailLoading(true);
+    apiClient
+      .get('/appointments/availability-check', {
+        params: {
+          branchId: currentApt.branchId,
+          branchCode: currentApt.branchCode,
+          doctorId: currentApt.doctorId,
+          doctorName: currentApt.doctorName,
+          date: dateRef,
+          excludeId: currentApt._id || currentApt.id,
+        },
+      })
+      .then((res) => {
+        if (active && res.data?.success) setModalAvailCheck(res.data.data);
+      })
+      .catch(() => {
+        if (active) setModalAvailCheck(null);
+      })
+      .finally(() => {
+        if (active) setModalAvailLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isModalOpen, currentApt?.branchId, currentApt?.branchCode, currentApt?.doctorId, currentApt?.doctorName, currentApt?.date, currentApt?._id, currentApt?.id]);
+
+  // Live Availability Cross-Check inside View Dossier Modal
+  useEffect(() => {
+    if (!isViewModalOpen || !viewApt) {
+      setViewAvailCheck(null);
+      return;
+    }
+    let active = true;
+    apiClient
+      .get('/appointments/availability-check', {
+        params: {
+          branchId: viewApt.branchId,
+          branchCode: viewApt.branchCode,
+          doctorId: viewApt.doctorId,
+          doctorName: viewApt.doctorName,
+          date: viewApt.date,
+          excludeId: viewApt._id || viewApt.id,
+        },
+      })
+      .then((res) => {
+        if (active && res.data?.success) setViewAvailCheck(res.data.data);
+      })
+      .catch(() => {
+        if (active) setViewAvailCheck(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isViewModalOpen, viewApt]);
+
+  const handleQuickConfirmFromView = async (apt: AppointmentItem) => {
+    const id = apt._id || apt.id;
+    if (!id) return;
+    try {
+      await apiClient.put(`/appointments/${id}`, { status: 'CONFIRMED' });
+      await fetchAppointments();
+      setIsViewModalOpen(false);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to confirm appointment.');
+    }
+  };
+
+  const handleOpenAddModal = (prefill?: {
+    branchId?: string;
+    branchCode?: string;
+    doctorId?: string;
+    doctorName?: string;
+    date?: string;
+    timeSlot?: string;
+  }) => {
+    const defaultBranch =
+      branches.find((b) => b._id === prefill?.branchId || b.code === prefill?.branchCode) ||
+      branches.find((b) => selectedBranchId !== 'ALL' && (b._id === selectedBranchId || b.code === selectedBranchId)) ||
+      branches[0];
+    const defaultDoctor =
+      doctors.find((d) => d._id === prefill?.doctorId) || doctors[0];
+
     setCurrentApt({
       patientName: '',
       patientPhone: '+91 ',
-      doctorName: 'Dr. S. Susrutha Varma',
-      branchCode: selectedBranchId === 'KWR' ? 'KWR' : 'KTK',
-      date: new Date().toISOString().split('T')[0],
-      timeSlot: '10:00 AM',
-      consultationType: 'General Consultation',
+      doctorId: defaultDoctor?._id || '',
+      doctorName: prefill?.doctorName || defaultDoctor?.name || '',
+      branchId: defaultBranch?._id || '',
+      branchCode: prefill?.branchCode || defaultBranch?.code || 'KTK',
+      date: prefill?.date || new Date().toISOString().split('T')[0],
+      timeSlot: prefill?.timeSlot || '10:00 AM',
+      consultationType: 'OPD_INPERSON',
       status: 'CONFIRMED',
       symptomsNote: '',
       adminNotes: '',
@@ -189,13 +320,16 @@ export default function AppointmentsPage() {
         patientName: currentApt.patientName,
         patientPhone: currentApt.patientPhone || '',
         patientEmail: currentApt.patientEmail || '',
+        doctorId: currentApt.doctorId || undefined,
         doctorName: currentApt.doctorName || 'Consultant',
+        branchId: currentApt.branchId || undefined,
         branchCode: currentApt.branchCode || 'KTK',
-        date: currentApt.date || '2026-07-28',
-        preferredDate: currentApt.date || '2026-07-28',
+        date: currentApt.date || new Date().toISOString().split('T')[0],
+        preferredDate: currentApt.date || new Date().toISOString().split('T')[0],
+        preferredDateKey: currentApt.date || new Date().toISOString().split('T')[0],
         timeSlot: currentApt.timeSlot || '10:00 AM',
         preferredTimeSlot: currentApt.timeSlot || '10:00 AM',
-        consultationType: currentApt.consultationType || 'General Consultation',
+        consultationType: currentApt.consultationType || 'OPD_INPERSON',
         status: currentApt.status || 'CONFIRMED',
         symptomsNote: currentApt.symptomsNote || '',
         adminNotes: currentApt.adminNotes || '',
@@ -238,6 +372,14 @@ export default function AppointmentsPage() {
         </div>
         <div className="flex items-center gap-3">
           <button
+            type="button"
+            onClick={() => setShowChecker((v) => !v)}
+            className="flex items-center space-x-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-slate-50 transition-colors shadow-sm"
+          >
+            <Calendar className="h-4 w-4 text-susrutha-brand" />
+            <span>{showChecker ? 'Hide Availability' : 'Check Availability'}</span>
+          </button>
+          <button
             onClick={handleExportCSV}
             className="flex items-center space-x-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-foreground hover:bg-slate-50 transition-colors shadow-sm"
           >
@@ -245,7 +387,7 @@ export default function AppointmentsPage() {
             <span>Export CSV</span>
           </button>
           <button
-            onClick={handleOpenAddModal}
+            onClick={() => handleOpenAddModal()}
             className="flex items-center space-x-2 rounded-lg bg-susrutha-brand px-4 py-2 text-sm font-semibold text-white hover:bg-susrutha-brandHover transition-colors shadow-sm"
           >
             <Plus className="h-4 w-4" />
@@ -253,6 +395,14 @@ export default function AppointmentsPage() {
           </button>
         </div>
       </div>
+
+      {showChecker && branches.length > 0 && doctors.length > 0 && (
+        <DoctorAvailabilityCheckerPanel
+          branches={branches}
+          doctors={doctors}
+          onQuickBookSlot={(prefill) => handleOpenAddModal(prefill)}
+        />
+      )}
 
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -300,11 +450,38 @@ export default function AppointmentsPage() {
                       <div className="text-[10px] text-susrutha-brand font-semibold">{apt.consultationType}</div>
                     </td>
                     <td className="px-6 py-4 text-xs text-muted-foreground">
-                      {apt.branchCode === 'KTK' ? 'Kattakada Inpatient' : 'Kowdiar City OP'}
+                      {apt.branchName || (apt.branchCode === 'KDR' || apt.branchCode === 'KWR' ? 'Kowdiar City OP' : 'Kattakada Inpatient')}
                     </td>
                     <td className="px-6 py-4 text-xs">
                       <div className="font-medium text-foreground">{apt.date}</div>
                       <div className="text-muted-foreground">{apt.timeSlot}</div>
+                      {apt.conflictCheck && (apt.status === 'PENDING' || apt.status === 'CONFIRMED') && (
+                        <div className="mt-1">
+                          {!apt.conflictCheck.scheduleValid ? (
+                            <span
+                              title={apt.conflictCheck.scheduleNote}
+                              className="inline-flex items-center gap-1 rounded bg-red-50 border border-red-200 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" /> Schedule Mismatch
+                            </span>
+                          ) : apt.conflictCheck.confirmedPeers > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded bg-red-50 border border-red-200 px-1.5 py-0.5 text-[10px] font-semibold text-red-700">
+                              <AlertTriangle className="h-2.5 w-2.5" /> {apt.conflictCheck.confirmedPeers} Confirmed Clash
+                            </span>
+                          ) : apt.conflictCheck.pendingPeers > 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                              <Clock className="h-2.5 w-2.5" /> {apt.conflictCheck.pendingPeers} Other Pending
+                            </span>
+                          ) : (
+                            <span
+                              title={apt.conflictCheck.scheduleNote}
+                              className="inline-flex items-center gap-1 rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700"
+                            >
+                              <CheckCircle2 className="h-2.5 w-2.5" /> Slot Clear
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       {apt.status === 'CONFIRMED' ? (
@@ -388,10 +565,10 @@ export default function AppointmentsPage() {
       {/* Modal - Fixed Contrast & Solid Background */}
       {isModalOpen && currentApt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                {currentApt.id ? 'Manage Appointment' : 'Book New Appointment'}
+                {currentApt.id ? 'Manage Appointment & Cross-Check' : 'Book New Appointment'}
               </h2>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
@@ -434,23 +611,60 @@ export default function AppointmentsPage() {
                   </label>
                   <select
                     value={currentApt.branchCode || 'KTK'}
-                    onChange={(e) => setCurrentApt({ ...currentApt, branchCode: e.target.value as any })}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      const bObj = branches.find((b) => b.code === code);
+                      setCurrentApt({
+                        ...currentApt,
+                        branchCode: code,
+                        branchId: bObj?._id || currentApt.branchId,
+                        branchName: bObj?.name || currentApt.branchName,
+                      });
+                    }}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
                   >
-                    <option value="KTK">Kattakada Inpatient</option>
-                    <option value="KWR">Kowdiar City OP</option>
+                    {branches.length > 0 ? (
+                      branches.map((b) => (
+                        <option key={b._id} value={b.code}>
+                          {b.name} ({b.code})
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="KTK">Kattakada Inpatient (KTK)</option>
+                        <option value="KDR">Kowdiar City OP (KDR)</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
 
-              <InfiniteSelect
-                label="Doctor Assigned"
-                placeholder="Search & select doctor..."
-                value={currentApt.doctorName || ''}
-                onChange={(val) => setCurrentApt({ ...currentApt, doctorName: val })}
-                fetchOptions={fetchDoctorOptions}
-                required
-              />
+              <div className="space-y-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Doctor Assigned
+                </label>
+                <select
+                  required
+                  value={currentApt.doctorId || ''}
+                  onChange={(e) => {
+                    const docId = e.target.value;
+                    const docObj = doctors.find((d) => d._id === docId);
+                    setCurrentApt({
+                      ...currentApt,
+                      doctorId: docId,
+                      doctorName: docObj?.name || currentApt.doctorName || '',
+                    });
+                  }}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
+                >
+                  <option value="">Select Physician...</option>
+                  {doctors.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name} {d.qualifications ? `(${d.qualifications})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -460,7 +674,7 @@ export default function AppointmentsPage() {
                   <input
                     type="date"
                     required
-                    value={currentApt.date || '2026-07-28'}
+                    value={currentApt.date || new Date().toISOString().split('T')[0]}
                     onChange={(e) => setCurrentApt({ ...currentApt, date: e.target.value })}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
                   />
@@ -468,20 +682,96 @@ export default function AppointmentsPage() {
 
                 <div className="space-y-1">
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                    Status
+                    Time Slot
                   </label>
-                  <select
-                    value={currentApt.status || 'CONFIRMED'}
-                    onChange={(e) => setCurrentApt({ ...currentApt, status: e.target.value as any })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
-                  >
-                    <option value="CONFIRMED">Confirmed</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="COMPLETED">Completed</option>
-                    <option value="CANCELLED">Cancelled</option>
-                    <option value="NO_SHOW">No Show</option>
-                  </select>
+                  {modalAvailCheck && modalAvailCheck.slots.length > 0 ? (
+                    <select
+                      value={currentApt.timeSlot || ''}
+                      onChange={(e) => setCurrentApt({ ...currentApt, timeSlot: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
+                    >
+                      {!modalAvailCheck.slots.some((s) => s.time === currentApt.timeSlot) && currentApt.timeSlot && (
+                        <option value={currentApt.timeSlot}>{currentApt.timeSlot} (Requested)</option>
+                      )}
+                      {modalAvailCheck.slots.map((s) => (
+                        <option key={s.time} value={s.time}>
+                          {s.time} — {s.confirmedCount > 0 ? `Booked (${s.bookings?.[0]?.patientName || s.confirmedCount})` : s.pendingCount > 0 ? `${s.pendingCount} Pending` : 'Free'}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={currentApt.timeSlot || ''}
+                      onChange={(e) => setCurrentApt({ ...currentApt, timeSlot: e.target.value })}
+                      placeholder="10:00 AM"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
+                    />
+                  )}
                 </div>
+              </div>
+
+              {/* Instant Schedule & Clash Check Banner inside Modal */}
+              {modalAvailLoading ? (
+                <div className="text-xs text-muted-foreground flex items-center gap-2">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-susrutha-brand" /> Verifying doctor schedule &amp; slots...
+                </div>
+              ) : modalAvailCheck ? (
+                <div
+                  className={`rounded-lg border p-3 text-xs space-y-1.5 ${
+                    !modalAvailCheck.isAvailable
+                      ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200'
+                      : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                  }`}
+                >
+                  <div className="font-semibold flex items-center gap-1.5">
+                    {modalAvailCheck.isAvailable ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                    )}
+                    <span>{modalAvailCheck.reason}</span>
+                  </div>
+                  {!modalAvailCheck.isAvailable && modalAvailCheck.nextAvailableDates.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {modalAvailCheck.nextAvailableDates.slice(0, 3).map((nd) => (
+                        <button
+                          key={nd.date}
+                          type="button"
+                          onClick={() => setCurrentApt({ ...currentApt, date: nd.date })}
+                          className="rounded-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold hover:bg-slate-100"
+                        >
+                          Use {nd.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {modalAvailCheck.dayAppointments.length > 0 && (
+                    <div className="text-[11px] pt-1 border-t border-black/10 dark:border-white/10">
+                      <strong>Other bookings this day ({modalAvailCheck.dayBookingsCount}):</strong>{' '}
+                      {modalAvailCheck.dayAppointments
+                        .map((b) => `${b.preferredTimeSlot} (${b.patientName} - ${b.status})`)
+                        .join(', ')}
+                    </div>
+                  )}
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Status
+                </label>
+                <select
+                  value={currentApt.status || 'CONFIRMED'}
+                  onChange={(e) => setCurrentApt({ ...currentApt, status: e.target.value as any })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
+                >
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                  <option value="NO_SHOW">No Show</option>
+                </select>
               </div>
 
               <div className="space-y-1">
@@ -567,18 +857,49 @@ export default function AppointmentsPage() {
                   <MapPin className="w-3.5 h-3.5 text-amber-500" /> Hospital Branch
                 </span>
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {viewApt.branchName || (viewApt.branchCode === 'KTK' ? 'Kattakada Inpatient' : 'Kowdiar City OP')}
+                  {viewApt.branchName || (viewApt.branchCode === 'KDR' || viewApt.branchCode === 'KWR' ? 'Kowdiar City OP' : 'Kattakada Inpatient')}
                 </div>
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-amber-500" /> Date & Time Slot
+                  <Calendar className="w-3.5 h-3.5 text-amber-500" /> Date &amp; Time Slot
                 </span>
                 <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{viewApt.date}</div>
                 <div className="text-xs text-slate-500">{viewApt.timeSlot}</div>
               </div>
             </div>
+
+            {viewAvailCheck && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
+                  viewAvailCheck.isAvailable
+                    ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                    : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200'
+                }`}
+              >
+                <div className="font-bold flex items-center gap-1.5">
+                  {viewAvailCheck.isAvailable ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                  )}
+                  <span>Schedule Cross-Check: {viewAvailCheck.reason}</span>
+                </div>
+                {viewAvailCheck.dayBookingsCount > 0 ? (
+                  <div>
+                    Existing bookings on {viewAvailCheck.date}:{' '}
+                    <strong>
+                      {viewAvailCheck.dayAppointments
+                        .map((b) => `${b.preferredTimeSlot} (${b.patientName} - ${b.status})`)
+                        .join(', ')}
+                    </strong>
+                  </div>
+                ) : (
+                  <div>No conflicting appointments on {viewAvailCheck.date} for this doctor.</div>
+                )}
+              </div>
+            )}
 
             {viewApt.symptomsNote && (
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -608,6 +929,14 @@ export default function AppointmentsPage() {
                 <span className="font-bold text-slate-900 dark:text-slate-100 uppercase">{viewApt.status}</span>
               </div>
               <div className="flex items-center gap-2">
+                {viewApt.status === 'PENDING' && (
+                  <button
+                    onClick={() => handleQuickConfirmFromView(viewApt)}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors"
+                  >
+                    Confirm Now
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setIsViewModalOpen(false);

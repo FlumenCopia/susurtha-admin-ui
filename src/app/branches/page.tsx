@@ -4,7 +4,13 @@ import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
 import { apiClient, getImageDisplayUrl } from '@/lib/api-client';
 import { MediaInput } from '@/components/MediaInput';
-import { Building, Plus, Phone, Mail, MapPin, BedDouble, Clock, CheckCircle2, Edit, X, Loader2, Trash2 } from 'lucide-react';
+import { Building, Plus, Phone, Mail, MapPin, BedDouble, Clock, CheckCircle2, Edit, X, Loader2, Trash2, Calendar } from 'lucide-react';
+import {
+  ADMIN_SHORT_DAYS,
+  BranchScheduleConfig,
+  formatTimeRange12h,
+  generateScheduleSlots,
+} from '@/lib/scheduleUtils';
 
 interface BranchItem {
   _id?: string;
@@ -27,6 +33,7 @@ interface BranchItem {
   phone?: string;
   email?: string;
   opdTimings?: string;
+  scheduleConfig?: BranchScheduleConfig;
   bedCapacity?: number;
   features?: string[];
   coverImage?: string;
@@ -41,6 +48,7 @@ export default function BranchesPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [newHolidayDate, setNewHolidayDate] = useState('');
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -54,6 +62,13 @@ export default function BranchesPage() {
     emergencyPhone: '',
     email: '',
     opdTimings: '09:00 AM - 07:00 PM',
+    openDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as string[],
+    startTime: '09:00',
+    endTime: '19:00',
+    breakStart: '',
+    breakEnd: '',
+    slotDurationMinutes: 30,
+    blockedDates: [] as string[],
     bedCapacity: 0,
     features: '',
     coverImage: '',
@@ -112,6 +127,7 @@ export default function BranchesPage() {
 
   const handleOpenAddModal = () => {
     setEditingId(null);
+    setNewHolidayDate('');
     setForm({
       name: '',
       code: '',
@@ -125,6 +141,13 @@ export default function BranchesPage() {
       emergencyPhone: '',
       email: 'info@susruthaayurveda.com',
       opdTimings: '09:00 AM - 07:00 PM',
+      openDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      startTime: '09:00',
+      endTime: '19:00',
+      breakStart: '',
+      breakEnd: '',
+      slotDurationMinutes: 30,
+      blockedDates: [],
       bedCapacity: 0,
       features: 'Ayurvedic Pharmacy, Panchakarma Theatres, IPD Suites',
       coverImage: '',
@@ -136,7 +159,9 @@ export default function BranchesPage() {
 
   const handleOpenEditModal = (b: BranchItem) => {
     setEditingId(b._id || b.id || null);
+    setNewHolidayDate('');
     const addr = typeof b.address === 'object' && b.address !== null ? b.address : {};
+    const cfg = b.scheduleConfig;
     setForm({
       name: b.name || '',
       code: b.code || '',
@@ -150,6 +175,13 @@ export default function BranchesPage() {
       emergencyPhone: b.contact?.emergencyPhone || '',
       email: b.contact?.email || b.email || '',
       opdTimings: b.opdTimings || '09:00 AM - 07:00 PM',
+      openDays: Array.isArray(cfg?.openDays) && cfg.openDays.length > 0 ? cfg.openDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      startTime: cfg?.startTime || '09:00',
+      endTime: cfg?.endTime || '19:00',
+      breakStart: cfg?.breakStart || '',
+      breakEnd: cfg?.breakEnd || '',
+      slotDurationMinutes: cfg?.slotDurationMinutes || 30,
+      blockedDates: Array.isArray(cfg?.blockedDates) ? cfg.blockedDates : [],
       bedCapacity: b.bedCapacity || 0,
       features: Array.isArray(b.features) ? b.features.join(', ') : '',
       coverImage: b.coverImage || '',
@@ -171,9 +203,21 @@ export default function BranchesPage() {
     }
   };
 
+  const handleToggleOpenDay = (day: string) => {
+    setForm((prev) => {
+      const exists = prev.openDays.includes(day);
+      return {
+        ...prev,
+        openDays: exists ? prev.openDays.filter((d) => d !== day) : [...prev.openDays, day],
+      };
+    });
+  };
+
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name || !form.code) return;
+
+    const syncedOpdTimings = formatTimeRange12h(form.startTime, form.endTime) || form.opdTimings;
 
     const payload = {
       name: form.name,
@@ -191,7 +235,16 @@ export default function BranchesPage() {
         email: form.email,
         emergencyPhone: form.emergencyPhone,
       },
-      opdTimings: form.opdTimings,
+      opdTimings: syncedOpdTimings,
+      scheduleConfig: {
+        openDays: form.openDays,
+        startTime: form.startTime,
+        endTime: form.endTime,
+        breakStart: form.breakStart,
+        breakEnd: form.breakEnd,
+        slotDurationMinutes: Number(form.slotDurationMinutes) || 30,
+        blockedDates: form.blockedDates,
+      },
       bedCapacity: Number(form.bedCapacity) || 0,
       features: form.features.split(',').map((f) => f.trim()).filter(Boolean),
       coverImage: form.coverImage,
@@ -286,7 +339,12 @@ export default function BranchesPage() {
                   </div>
                   <div className="flex items-center space-x-2">
                     <Clock className="h-4 w-4 text-susrutha-brand shrink-0" />
-                    <span>OPD Hours: {branch.opdTimings || '09:00 AM - 07:00 PM'}</span>
+                    <span>
+                      OPD Hours: {branch.opdTimings || '09:00 AM - 07:00 PM'}
+                      {branch.scheduleConfig?.openDays?.length
+                        ? ` (${branch.scheduleConfig.openDays.length === 7 ? 'Daily' : branch.scheduleConfig.openDays.join(', ')})`
+                        : ''}
+                    </span>
                   </div>
                   {branch.bedCapacity && branch.bedCapacity > 0 ? (
                     <div className="flex items-center space-x-2 text-foreground font-semibold">
@@ -480,26 +538,160 @@ export default function BranchesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">OPD Timings</label>
-                  <input
-                    type="text"
-                    value={form.opdTimings}
-                    onChange={(e) => setForm({ ...form, opdTimings: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm"
-                  />
+              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-susrutha-brand" /> Branch OPD Timings &amp; Slot Schedule
+                  </span>
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    {generateScheduleSlots(form.startTime, form.endTime, form.slotDurationMinutes, form.breakStart, form.breakEnd).length} slots/day
+                  </span>
                 </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Inpatient Bed Capacity</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={form.bedCapacity}
-                    onChange={(e) => setForm({ ...form, bedCapacity: parseInt(e.target.value) || 0 })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm"
-                  />
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                    Weekly Open Days (Recurring)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ADMIN_SHORT_DAYS.map((day) => {
+                      const active = form.openDays.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          onClick={() => handleToggleOpenDay(day)}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${
+                            active
+                              ? 'bg-susrutha-brand text-white border-susrutha-brand'
+                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'
+                          }`}
+                        >
+                          {day}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">Start Time</label>
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">End Time</label>
+                    <input
+                      type="time"
+                      value={form.endTime}
+                      onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">Slot Interval</label>
+                    <select
+                      value={form.slotDurationMinutes}
+                      onChange={(e) => setForm({ ...form, slotDurationMinutes: Number(e.target.value) })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm"
+                    >
+                      <option value={15}>15 Minutes</option>
+                      <option value={20}>20 Minutes</option>
+                      <option value={30}>30 Minutes</option>
+                      <option value={45}>45 Minutes</option>
+                      <option value={60}>60 Minutes</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">Break Start (Optional)</label>
+                    <input
+                      type="time"
+                      value={form.breakStart}
+                      onChange={(e) => setForm({ ...form, breakStart: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">Break End (Optional)</label>
+                    <input
+                      type="time"
+                      value={form.breakEnd}
+                      onChange={(e) => setForm({ ...form, breakEnd: e.target.value })}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                    <Calendar className="h-3 w-3" /> Branch Holidays / Closed Dates (Optional)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="date"
+                      value={newHolidayDate}
+                      onChange={(e) => setNewHolidayDate(e.target.value)}
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (newHolidayDate && !form.blockedDates.includes(newHolidayDate)) {
+                          setForm((prev) => ({ ...prev, blockedDates: [...prev.blockedDates, newHolidayDate].sort() }));
+                          setNewHolidayDate('');
+                        }
+                      }}
+                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold hover:bg-slate-100"
+                    >
+                      + Block Date
+                    </button>
+                  </div>
+                  {form.blockedDates.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {form.blockedDates.map((d) => (
+                        <span
+                          key={d}
+                          className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-300"
+                        >
+                          {d}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                blockedDates: prev.blockedDates.filter((x) => x !== d),
+                              }))
+                            }
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Public Display Hours: <strong>{formatTimeRange12h(form.startTime, form.endTime) || form.opdTimings}</strong>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Inpatient Bed Capacity</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={form.bedCapacity}
+                  onChange={(e) => setForm({ ...form, bedCapacity: parseInt(e.target.value) || 0 })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm"
+                />
               </div>
 
               <div className="space-y-1">
