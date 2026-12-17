@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useBranch } from '@/context/BranchContext';
 import { apiClient } from '@/lib/api-client';
 import { MediaInput } from '@/components/MediaInput';
+import { ArticleBodyEditor } from '@/components/ArticleBodyEditor';
 import { FileText, Plus, Edit, Clock, User, CheckCircle2, X, Loader2, Trash2 } from 'lucide-react';
 
 interface BlogPost {
@@ -249,7 +250,7 @@ export default function BlogsPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-4xl rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-5xl rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 {editingId ? 'Edit Article' : 'Write New Article'}
@@ -324,18 +325,12 @@ export default function BlogsPage() {
                 />
               </div>
 
-              <div className="space-y-1">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Full Article Body
-                </label>
-                <textarea
-                  rows={12}
-                  value={form.content}
-                  onChange={(e) => setForm({ ...form, content: e.target.value })}
-                  placeholder="Comprehensive clinical details and guidance..."
-                  className="w-full min-h-[260px] resize-y rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-susrutha-brand"
-                />
-              </div>
+              <ArticleBodyEditor
+                label="Full Article Body"
+                value={form.content}
+                onChange={(content) => setForm({ ...form, content })}
+                placeholder="Comprehensive clinical details and guidance..."
+              />
 
               <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
